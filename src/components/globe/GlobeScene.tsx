@@ -12,6 +12,8 @@ import { CorridorArcs } from './CorridorArcs';
 import { FrameDriver } from './frame';
 import { GlobeShadowDriver } from './GlobeShadow';
 import { GlobeCore, Graticule, LandDots } from './LandDots';
+import { PerfProbe } from './PerfProbe';
+import { PERF } from './perfFlag';
 import { PlaceLabels } from './PlaceLabels';
 import { PortDioramas } from './PortDioramas';
 import { VectorLines } from './VectorLines';
@@ -56,6 +58,7 @@ export function GlobeScene({ active = true }: { active?: boolean }) {
       aria-label="3D globe showing the shipment corridor"
     >
       <ResumeClock running={running} />
+      {PERF && <PerfProbe />}
       <FrameDriver />
       <GlobeShadowDriver />
       <StudioLights />

@@ -90,7 +90,8 @@ export function CameraRig() {
       t1: target,
       rc,
       elapsed: 0,
-      duration: Math.min(2.6, minDuration + angle * 1.1 + Math.abs(Math.log(r1 / r0)) * 0.25),
+      // With motion paused (and so under prefers-reduced-motion) a flight is a short cut.
+      duration: useShipment.getState().motionPaused ? 0.35 : Math.min(2.6, minDuration + angle * 1.1 + Math.abs(Math.log(r1 / r0)) * 0.25),
       surface,
       onDone,
     };

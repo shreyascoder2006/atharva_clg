@@ -38,7 +38,7 @@ The rail is 72px of icons, or 240px with labels (toggle with the button at the b
 
 | # | Workspace | URL | What it does |
 | --- | --- | --- | --- |
-| 1 | **Control Tower** | `/` | The 3D multi-route globe: hero shipment with a rotating radar aura, a tethered telemetry pin and a soft contact shadow. Also the role HUD, 4D timeline, disruption simulator and driver phone. |
+| 1 | **Control Tower** | `/` | The real Earth from orbit (NASA day and night imagery, clouds, a thin atmosphere, stars) carrying the hero shipment's arc, a rotating radar aura and a tethered telemetry pin, plus 14 ambient trade lanes. Around it, four surfaces only: a command bar (shipment switcher, role, clock, Simulate, overflow), a context panel (Next step, then Overview, Documents and Activity), the 4D timeline, and a lens control with Layers. `?globe=classic` shows the original porcelain globe. |
 | 2 | **Shipments & Fleet Command** | `/shipments` | KPI strip with sparklines (active, 94.2% on-time, at-risk, cargo value). Search and filters (All / Active / At Risk / Cleared). Shipments shown as a table or corridor cards, each with a multi-modal progress bar, an expandable milestone stepper, status, CO₂e, baton holder and **Track on 3D Globe →**. **+ New Shipment** books one of four real lanes and draws the new corridor on the globe. |
 | 3 | **Document Vault & AI X-Ray Studio** | `/documents` | Invoice, Packing List and e-BL side by side with live bezier connectors. Hover a field to trace it across all three documents. **Run AI Verification Scan** sweeps a beam and reports what it found; the seeded discrepancy pulses crimson until you click **Resolve with AI & Re-Sync**. Below: an RBAC document matrix with OCR confidence, and the e-BL chain of custody with real, verifiable SHA-256 hashes (copy one for a toast). |
 | 4 | **Partner Marketplace & Quotes** | `/partners` | Priority sliders and presets (Lowest Cost, Fastest Transit, Greenest CO₂e) re-score and re-rank four forwarder bids live. Bids carry Best Value / Fastest Customs / Lowest Carbon / Most Reliable badges, radial gauges and a head-to-head scorecard. **Assign Partner** swaps the forwarder everywhere: HUD, escrow payee, ledger, comms. |
@@ -50,18 +50,18 @@ Try the sync: resolve the document mismatch in `/documents`, assign a partner in
 
 ## A two-minute demo
 
-1. **Exporter** (opening view). Look at the global corridor. The compact pin rides the truck near Chakan, and the escrow bar shows the CHA payout *Blocked* by a document mismatch.
-2. **X-Ray** (toolbar). The Commercial Invoice says `12,400 kg` and the Packing List says `12,850 kg`, linked by a crimson connector. Click **Resolve with AI & Re-Sync**: the invoice is amended, every connector turns emerald, and the e-BL is stamped with a real SHA-256 of its reconciled content.
-3. **Transporter** (press `4`). The camera flies down to the Pune → JNPT road. Open the **driver phone** (bottom-left) and tap **Upload Gate-In Photo & Confirm Arrival**. The truck drives to the gate, an emerald sonar fires at JNPT, ₹18,500 is released from escrow and the baton passes to the CHA.
+1. **Exporter** (opening view). Look at the global corridor. The compact pin rides the truck near Chakan; the command bar and the panel's **Next step** card say the shipment is blocked by a document mismatch.
+2. **X-Ray** (the Next step button, or `⋯` → Document X-Ray). The Commercial Invoice says `12,400 kg` and the Packing List says `12,850 kg`, linked by a crimson connector. Click **Resolve with AI & Re-Sync**: the invoice is amended, every connector turns emerald, and the e-BL is stamped with a real SHA-256 of its reconciled content.
+3. **Transporter** (press `4`). The camera flies down to the Pune → JNPT road. Open the **driver phone** (beside Layers, shown for the Transporter) and tap **Upload Gate-In Photo & Confirm Arrival**. The truck drives to the gate, an emerald sonar fires at JNPT, ₹18,500 is released from escrow and the baton passes to the CHA.
 4. **Customs Broker** (press `3`). This is a close-up of the JNPT gate. **File for clearance · LEO** releases the CHA escrow and hands the baton to the forwarder.
-5. **Simulate → Red Sea Security Advisory**. Bab-el-Mandeb turns crimson and the demurrage counter starts ticking at $2,300/day. The AI Co-Pilot compares *Cape of Good Hope* (+11d, $1,850) with *Sea-air via Jebel Ali* (−13d, $6,400, ×25 CO₂e). The engine calculates both options. **Execute** redraws the corridor and broadcasts the new ETA to all four roles.
-6. **Lens dock**: switch between *Risk* (congestion pillars, cutoff), *Carbon* (emerald-to-amber heatmap with a per-shipment badge) and *ULIP* (FASTag, ICEGATE, VAHAN and Port Gate beams feeding the platform hub).
-7. **Timeline**: drag into the forecast, or press **Play forecast**. The ship sails, milestones turn pale emerald and escrow shows *Releases on forecast*.
+5. **Simulate → Red Sea Security Advisory**. Bab-el-Mandeb turns crimson and the demurrage counter starts ticking at $2,300/day. The AI Co-Pilot takes the top of the panel and compares *Cape of Good Hope* (+11d, $1,850) with *Sea-air via Jebel Ali* (−13d, $6,400, ×25 CO₂e). The engine calculates both options. **Execute** redraws the corridor and broadcasts the new ETA to all four roles.
+6. **Lens control** (bottom-left; its legend card opens above it): switch between *Risk* (congestion pillars, cutoff), *Carbon* (emerald-to-amber heatmap with a per-shipment badge) and *ULIP* (FASTag, ICEGATE, VAHAN and Port Gate beams feeding the platform hub).
+7. **Timeline**: drag into the forecast, or press **Play**. The ship sails, milestones turn pale emerald, and the chevron opens the escrow pipeline (*Releases on forecast*). With **Real sun** on (Layers or `⋯`), day and night sweep across the planet as you scrub.
 8. **Twin**: click the cargo marker. The camera dives from orbit into a wireframe 40′HC cutaway, with pallets coloured by inspection state and live temperature, humidity, shock and tilt telemetry.
 
 ### The network and zoom detail
 
-9. **Shipments tab** (left sidebar). Pick any of the three shipments, or click its route on the globe. The selected corridor turns luminous, with tracer pulses, waypoint rings and its vehicle. The others thin out to 35 % opacity. The camera flies to the selected shipment, and the right panel, top bar, timeline and pin all switch to its parties, documents, KPIs and escrow.
+9. **Shipment switcher** (the command bar's left, or `⌘K`). Pick any of the three shipments, or click its route on the globe. The selected corridor turns luminous, with tracer pulses, waypoint rings and its vehicle. The others thin out to 35 % opacity. The camera flies to the selected shipment, and the right panel, top bar, timeline and pin all switch to its parties, documents, KPIs and escrow.
 10. **SHP-2611-0494 · Customs hold.** Mundra glows crimson. As the CHA (or the exporter), click **Answer RMS query** or **AI brief**. A sonar fires at Mundra, LEO is granted and the box makes the 112E cutoff instead of rolling 48 hours.
 11. **Zoom in.** Scroll down towards a port. As you descend:
     - the ocean picks up a glossy sheen and micro-wave shimmer;
@@ -77,7 +77,7 @@ Try the sync: resolve the document mismatch in `/documents`, assign a partner in
 
     Each has piers, colour-coded container stacks, gantry cranes with moving trolleys, water ripples and micro-labels (`Berth 4 · JNPT`, `Gate-In Lane`, `Customs Yard`).
 
-Shortcuts: `Alt`/`Option` + `1`–`7` jumps between workspaces, `[` toggles the rail, `1`–`4` switch roles and `Esc` closes overlays. In the timeline, `←`/`→` (with `Shift` for 6h steps), `Home`/`End`, and `L` returns to live.
+Shortcuts: `Alt`/`Option` + `1`–`7` jumps between workspaces, `[` toggles the rail, `1`–`4` switch roles, `⌘K`/`Ctrl+K` opens the shipment switcher, `F` enters focus mode (globe only, for presenting) and `Esc` closes overlays or leaves focus mode. In the timeline, `←`/`→` (with `Shift` for 6h steps), `Home`/`End`, and `L` returns to live.
 
 ## Architecture
 
@@ -100,13 +100,19 @@ src/
   lib/routes.ts             The seven workspaces and their URLs
   store/shipment.ts         Single Zustand store + actions: shipment workflow, navigation,
                             partner assignments, comms; useSchedule / usePlan hooks
-  components/globe/         R3F scene: restyled globe core with LOD surface shader, camera
-                            rig, corridor arcs, vehicles, route picking, vector lines,
-                            port dioramas, sonar, pillars, ULIP pulse, anchor projector
-  components/overlay/       DOM labels and the telemetry pin, pinned to 3D anchors
-  components/hud/           Top bar, role switcher, workspace panel, lens dock/cards,
-                            timeline + escrow, Co-Pilot, toasts
-  components/shell/          Navigation rail and layout constants
+  components/globe/         R3F scene: photoreal globe core (NASA maps, LOD hand-off to the
+                            mask surface), clouds, scattering atmosphere, stars, bloom, the
+                            shared sun, camera rig, corridor arcs, vehicles, route picking,
+                            vector lines, port dioramas, sonar, pillars, ULIP pulse, and the
+                            anchor projector with label priorities and collision
+  components/overlay/       DOM labels, corridor tooltip and the telemetry pin, on 3D anchors
+  components/hud/           Command bar, context panel (Next step + tabs, one panel model for
+                            all shipments), lens control + Layers, timeline + escrow,
+                            Co-Pilot, toasts, popover/menu primitive
+  components/shell/          Navigation rail, layout constants, and hudLayout.ts: the one
+                            source of HUD geometry for the panels and the globe's framing
+  lib/stage.ts              Dark orbital vs classic stage (?globe=classic)
+  lib/sun.ts                Subsolar point for the real-sun mode
   components/dash/           Dashboard kit (page frame, glass cards, gauges), portfolio hook,
                             multi-modal progress track, document status
   components/pages/          The six dashboards, each lazy-loaded as its own chunk

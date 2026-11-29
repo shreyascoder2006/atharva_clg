@@ -3,6 +3,8 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { Minimize2 } from 'lucide-react';
 
 import { GlobeScene } from '@/components/globe/GlobeScene';
+import { PerfReadout } from '@/components/globe/PerfProbe';
+import { PERF } from '@/components/globe/perfFlag';
 import { globeShadow } from '@/components/globe/shadowRef';
 import { CommandBar } from '@/components/hud/CommandBar';
 import { LensControl } from '@/components/hud/LensControl';
@@ -298,6 +300,7 @@ function ControlTower({ active }: { active: boolean }) {
         <Timeline />
         <AnimatePresence>{focusMode && <FocusExit key="focus" />}</AnimatePresence>
       </main>
+      {PERF && <PerfReadout />}
 
       {!focusMode && <DriverPhone />}
     </div>
