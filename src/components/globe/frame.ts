@@ -2,7 +2,10 @@ import { useFrame } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3, type Camera } from 'three';
 
 import { SHIPMENT_IDS, type Mode, type ShipmentId } from '@/data/shipment';
-import { vector3ToLatLon } from '@/lib/geo';
+import { hourToDate } from '@/lib/format';
+import { latLonToVector3, vector3ToLatLon } from '@/lib/geo';
+import { DARK_STAGE } from '@/lib/stage';
+import { subsolarPoint } from '@/lib/sun';
 import { getRoute, vectorAt } from '@/lib/route';
 import { cargoAt, locateS, type LegSchedule, type Phase, type Schedule } from '@/lib/schedule';
 import { getScheduleFor, useShipment, viewHourOf } from '@/store/shipment';
@@ -64,8 +67,22 @@ export const frame = {
    */
   groundLift: 0.0007,
   /** Level-of-detail blends, 0 to 1, all driven by camera altitude. */
-  lod: { vehicles: 0, coast: 0, borders: 0, detailCoast: 0, detailMask: 0, waves: 0, reliefFine: 0, thin: 0 },
+  lod: { vehicles: 0, coast: 0, borders: 0, detailCoast: 0, detailMask: 0, waves: 0, reliefFine: 0, thin: 0, photo: 1, clouds: 1, relief: 0 },
+  /**
+   * World-space direction to the sun: the one source of truth for the surface, clouds,
+   * atmosphere and the key light. Cinematic (camera-relative, upper left) by default;
+   * the real subsolar point for the timeline's hour when Real sun is on. Port scale is
+   * always daylight.
+   */
+  sunDir: new Vector3(0.4, 0.5, 0.75).normalize(),
 };
+
+const sunTarget = new Vector3();
+const sunCine = new Vector3();
+const sunReal = new Vector3();
+const camRight = new Vector3();
+const camUp = new Vector3();
+const SUN_OFF_AXIS = (40 * Math.PI) / 180;
 
 const smooth = (e0: number, e1: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
@@ -159,8 +176,23 @@ export function FrameDriver() {
 
     const l = frame.lod;
     l.vehicles = smooth(1.9, 1.3, alt);
-    l.coast = 0.28 + 0.6 * smooth(2.4, 0.5, alt);
-    l.borders = 0.14 + 0.42 * smooth(2.0, 0.35, alt);
+    if (DARK_STAGE) {
+      // The photoreal surface draws its own coasts: vector coastlines only near port scale,
+      // where they keep the dioramas registered, and faint borders at regional altitude.
+      l.coast = 0.8 * smooth(0.35, 0.12, alt);
+      l.borders = 0.25 * smooth(1.6, 1.0, alt);
+    } else {
+      l.coast = 0.28 + 0.6 * smooth(2.4, 0.5, alt);
+      l.borders = 0.14 + 0.42 * smooth(2.0, 0.35, alt);
+    }
+    // Photoreal albedo hands over to the mask-driven detail surface below ~0.12, where an
+    // 8k map is about 5 km a pixel and turns to mush.
+    l.photo = smooth(0.06, 0.12, alt);
+    // Clouds are full above altitude 1.0 and gone by 0.15, so they never cover a diorama.
+    l.clouds = smooth(0.15, 1.0, alt);
+    // The topography normal map carries the relief from orbit to ~0.22, then the
+    // procedural fine relief takes over.
+    l.relief = smooth(0.18, 0.3, alt);
     l.detailCoast = smooth(0.14, 0.045, alt);
     // The high-resolution land patches only out-resolve the global mask below this
     // height; above it they would cost seven anisotropic fetches a pixel for nothing.
@@ -171,6 +203,27 @@ export function FrameDriver() {
     l.reliefFine = smooth(0.22, 0.03, alt);
     // Lines thin out as the camera closes in, so routes stay hairline-crisp at port scale.
     l.thin = smooth(1.2, 0.01, alt);
+
+    // The sun. Cinematic: upper left of the view, 40° off its axis, so the focused region
+    // is lit and a crescent of night shows on the far limb. Real: overhead at the subsolar
+    // point for the timeline's hour. Below altitude 0.1 it blends back to cinematic.
+    camera.updateMatrixWorld();
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    sunCine
+      .copy(camera.position)
+      .normalize()
+      .multiplyScalar(Math.cos(SUN_OFF_AXIS))
+      .addScaledVector(camUp.multiplyScalar(0.6).addScaledVector(camRight, -0.8), Math.sin(SUN_OFF_AXIS))
+      .normalize();
+    if (st.realSun) {
+      const [slat, slon] = subsolarPoint(hourToDate(h));
+      latLonToVector3(slat, slon, 1, sunReal);
+      sunTarget.copy(sunReal).lerp(sunCine, smooth(0.1, 0.05, alt)).normalize();
+    } else sunTarget.copy(sunCine);
+    // Ease toward the target so switching modes sweeps rather than snaps; scrubbing stays
+    // tight because the target itself moves smoothly.
+    frame.sunDir.lerp(sunTarget, 1 - Math.exp(-dt * 5)).normalize();
 
     for (const id of SHIPMENT_IDS) updateTrack(id, h, dt, id === 'SHP-2611-0482' && st.driving);
 

@@ -9,8 +9,8 @@
  */
 export type Stage = 'dark' | 'light';
 
-/** The default once the photoreal globe ships. Until then the classic globe stays the default. */
-const DEFAULT_STAGE: Stage = 'light';
+/** The photoreal orbital stage is the default; `?globe=classic` brings back the porcelain globe. */
+const DEFAULT_STAGE: Stage = 'dark';
 
 function readStage(): Stage {
   if (typeof window === 'undefined') return DEFAULT_STAGE;

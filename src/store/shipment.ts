@@ -32,6 +32,7 @@ import { sha256Hex } from '@/lib/hash';
 import type { LatLon } from '@/lib/geo';
 import { viewFromPath, type ViewId } from '@/lib/routes';
 import type { AmbientMode, Tone } from '@/lib/palette';
+import { DARK_STAGE } from '@/lib/stage';
 import {
   DEFAULT_INPUTS,
   batonAt,
@@ -208,6 +209,8 @@ export interface ShipmentState extends Facts {
   layers: GlobeLayers;
   /** Ambient globe motion (comets, sonar, idle sway) stopped. Starts on under prefers-reduced-motion. */
   motionPaused: boolean;
+  /** The sun at its real subsolar point for the timeline's hour, instead of the cinematic key. */
+  realSun: boolean;
 
   setView: (view: ViewId) => void;
   toggleNav: () => void;
@@ -246,6 +249,7 @@ export interface ShipmentState extends Facts {
   setLegend: (open: boolean) => void;
   setLayer: <K extends keyof GlobeLayers>(key: K, value: GlobeLayers[K]) => void;
   setMotionPaused: (paused: boolean) => void;
+  setRealSun: (on: boolean) => void;
   startDive: () => void;
   finishDive: () => void;
   closeTwin: () => void;
@@ -456,8 +460,11 @@ export const useShipment = create<ShipmentState>((set, get) => {
     focusMode: false,
     switcherOpen: false,
     legendOpen: false,
-    layers: { labelDensity: 'normal', grid: true, landDots: true },
+    // On the photoreal stage the dot matrix and the 15° grid would read as game UI over
+    // a real planet, so they start off (still one toggle away in Layers).
+    layers: { labelDensity: 'normal', grid: !DARK_STAGE, landDots: !DARK_STAGE },
     motionPaused: prefersReducedMotion(),
+    realSun: false,
 
     setView: (view) => {
       if (get().view === view) return;
@@ -665,6 +672,7 @@ export const useShipment = create<ShipmentState>((set, get) => {
     setLegend: (legendOpen) => set({ legendOpen }),
     setLayer: (key, value) => set((s) => ({ layers: { ...s.layers, [key]: value } })),
     setMotionPaused: (motionPaused) => set({ motionPaused }),
+    setRealSun: (realSun) => set({ realSun }),
     startDive: () => {
       const s = get();
       if (s.twin !== 'closed') return;

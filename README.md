@@ -139,3 +139,10 @@ Design decisions that matter:
 - The CBAM statement is a voluntary embedded-emissions statement: CN 8708 is not in CBAM Annex I. Embedded-emission factors are illustrative; transport CO₂e comes from the schedule engine.
 - Routes are real URLs (`/documents`, `/comms`, …). The dev server and `vite preview` fall back to `index.html`; a static host needs the same SPA fallback configured.
 - The original CLIMATRIX climate modules are preserved verbatim in the first commit of this branch.
+- **Earth imagery (photoreal globe):** NASA Earth Observatory / Visible Earth, public domain. Please credit "NASA Earth Observatory".
+  - Day: *Blue Marble: Next Generation*, July 2004, with topography and bathymetry (Reto Stöckli, NASA Earth Observatory).
+  - Night lights: *Black Marble 2016* (NASA Earth Observatory, Suomi NPP VIIRS).
+  - Relief normals: derived from the same Blue Marble release, by dividing its topography-shaded product by the unshaded one.
+  - Clouds: generated (seamless 3D noise shaped by cloud climatology), because the Blue Marble cloud layer was not reachable from the build environment. Dropping NASA's cloud mosaic into `scripts/earth-textures/` replaces it.
+  - The pipeline (`scripts/earth-textures/prepare.py` and `encode.mjs`) rebuilds `public/textures/earth/`; the Basis transcoder is served from `public/basis/`.
+- `?globe=classic` renders the original porcelain globe and light Control Tower, for comparison.

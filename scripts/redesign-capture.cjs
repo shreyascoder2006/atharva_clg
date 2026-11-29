@@ -18,7 +18,7 @@ const SHOTS = [
 
 // GL instrumentation: draw calls and approximate texture memory per context.
 const INIT = () => {
-  const S = (window.__gl = { draws: 0, firstDraw: null, tex: new Map(), unit: 0, bind: {} });
+  const S = (window.__gl = { draws: 0, firstDraw: null, tex: new Map(), data: new Set(), unit: 0, bind: {} });
   for (const C of [WebGL2RenderingContext, WebGLRenderingContext]) {
     const p = C.prototype;
     for (const fn of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) {
@@ -28,17 +28,33 @@ const INIT = () => {
     }
     const ab = p.activeTexture; p.activeTexture = function (u) { S.unit = u; return ab.call(this, u); };
     const bt = p.bindTexture; p.bindTexture = function (t, tex) { S.bind[S.unit + ':' + t] = tex; return bt.call(this, t, tex); };
-    const dt = p.deleteTexture; p.deleteTexture = function (tex) { S.tex.delete(tex); return dt.call(this, tex); };
-    const rec = (ctx, target, w, h, bpp, levels) => {
+    const dt = p.deleteTexture; p.deleteTexture = function (tex) { S.tex.delete(tex); S.data.delete(tex); return dt.call(this, tex); };
+    // Bytes per texel by internal format: compressed and 16-bit textures are not 4.
+    const BPP = { 0x8058: 4, 0x8c43: 4, 0x8056: 2, 0x8d62: 2, 0x8057: 2, 0x8229: 1, 0x822b: 2, 0x8051: 4, 0x81a5: 2, 0x81a6: 4, 0x88f0: 4, 0x8cac: 4, 0x881a: 8, 0x8814: 16, 0x8c3a: 4, 0x881b: 8,
+      0x8e8c: 1, 0x8e8d: 1, 0x93b0: 1, 0x93d0: 1, 0x9278: 1, 0x9279: 1, 0x83f2: 1, 0x83f3: 1, 0x8c4e: 1, 0x8c4f: 1, 0x83f0: 0.5, 0x83f1: 0.5, 0x8c4c: 0.5, 0x8c4d: 0.5, 0x9274: 0.5, 0x9275: 0.5, 0x8d64: 0.5, 0x9270: 0.5 };
+    const TYPE_BPP = { 0x8033: 2, 0x8034: 2, 0x8363: 2, 0x1406: 16, 0x140b: 8, 0x8d61: 8 };
+    const rec = (target, w, h, bpp, levels) => {
       const tex = S.bind[S.unit + ':' + target]; if (!tex || !w || !h) return;
-      const prev = S.tex.get(tex) || 0; const b = w * h * bpp * (levels > 1 ? 4 / 3 : 1);
-      if (b > prev) S.tex.set(tex, b);
+      const b = w * h * (bpp || 4) * (levels > 1 ? 4 / 3 : 1);
+      if (b > (S.tex.get(tex) || 0)) S.tex.set(tex, b);
     };
     const ti = p.texImage2D; p.texImage2D = function (...a) {
-      if (a[1] === 0) { const src = a[a.length - 1]; const w = typeof a[3] === 'number' && a.length >= 9 ? a[3] : src && src.width; const h = typeof a[4] === 'number' && a.length >= 9 ? a[4] : src && src.height; rec(this, a[0], w, h, 4, 1); }
+      if (a[1] === 0) {
+        const src = a[a.length - 1];
+        const nine = a.length >= 9;
+        const w = nine ? a[3] : src && src.width; const h = nine ? a[4] : src && src.height;
+        const type = nine ? a[7] : a[4];
+        rec(a[0], w, h, BPP[a[2]] || TYPE_BPP[type] || 4, 1);
+      }
       return ti.apply(this, a);
     };
-    const ts = p.texStorage2D; if (ts) p.texStorage2D = function (t, l, f, w, h) { rec(this, t, w, h, 4, l); return ts.call(this, t, l, f, w, h); };
+    const ts = p.texStorage2D; if (ts) p.texStorage2D = function (t, l, f, w, h) { rec(t, w, h, BPP[f] || 4, l); return ts.call(this, t, l, f, w, h); };
+    const ci = p.compressedTexImage2D; if (ci) p.compressedTexImage2D = function (...a) { if (a[1] === 0) rec(a[0], a[3], a[4], BPP[a[2]] || 1, 1); return ci.apply(this, a); };
+    // A texture that receives pixels is a map; one that is only allocated is a render target.
+    const mark = (target) => { const tex = S.bind[S.unit + ':' + target]; if (tex) S.data.add(tex); };
+    for (const fn of ['texSubImage2D', 'compressedTexSubImage2D']) { const o = p[fn]; if (o) p[fn] = function (...a) { mark(a[0]); return o.apply(this, a); }; }
+    const ti2 = p.texImage2D; p.texImage2D = function (...a) { const src = a[a.length - 1]; if (src) mark(a[0]); return ti2.apply(this, a); };
+    const ci2 = p.compressedTexImage2D; if (ci2) p.compressedTexImage2D = function (...a) { mark(a[0]); return ci2.apply(this, a); };
     const gm = p.generateMipmap; p.generateMipmap = function (t) { const tex = S.bind[S.unit + ':' + t]; if (tex && S.tex.has(tex)) S.tex.set(tex, S.tex.get(tex) * 4 / 3); return gm.call(this, t); };
   }
 };
@@ -74,6 +90,7 @@ const MEASURE = () => {
     unobstructedPct: +(100 * (1 - covered / cells)).toFixed(1),
     labelsVisible: labels.length, labelOverlaps: overlaps, labelsUnderHud: underHud, mismatchTextNodes: mismatch,
     textureMB: +([...window.__gl.tex.values()].reduce((a, b) => a + b, 0) / 1048576).toFixed(1), textures: window.__gl.tex.size,
+    mapMB: +([...window.__gl.tex.entries()].filter(([t]) => window.__gl.data.has(t)).reduce((a, [, b]) => a + b, 0) / 1048576).toFixed(1),
     altitude: window.__frame ? +window.__frame.altitude.toFixed(4) : null,
   };
 };

@@ -39,3 +39,6 @@ Thumbs.db
 
 # TypeScript cache
 *.tsbuildinfo
+
+# Python bytecode (scripts/earth-textures)
+__pycache__/

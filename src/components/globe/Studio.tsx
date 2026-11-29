@@ -4,6 +4,8 @@ import { CameraControlsImpl } from '@react-three/drei';
 import { DirectionalLight, Object3D, PerspectiveCamera, Vector3 } from 'three';
 
 import { hudLayout } from '@/components/shell/hudLayout';
+import { DARK_STAGE } from '@/lib/stage';
+import { frame } from './frame';
 import { useShipment } from '@/store/shipment';
 
 const KEY_DIR = new Vector3(-0.62, 0.72, 0.88).normalize();
@@ -43,7 +45,10 @@ export function StudioLights() {
     else focus.set(0, 0, 0);
 
     const dist = camera.position.distanceTo(focus);
-    v.copy(KEY_DIR).applyQuaternion(camera.quaternion);
+    // The photoreal stage's key light is the sun itself, so surface, clouds, atmosphere
+    // and shadows all agree; the classic studio keeps its camera-relative key.
+    if (DARK_STAGE) v.copy(frame.sunDir);
+    else v.copy(KEY_DIR).applyQuaternion(camera.quaternion);
     k.position.copy(focus).addScaledVector(v, 4);
     target.position.copy(focus);
 
@@ -69,11 +74,11 @@ export function StudioLights() {
 
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#b7c6da', 1.55]} />
+      <hemisphereLight args={DARK_STAGE ? ['#9db4d8', '#0b1320', 0.09] : ['#ffffff', '#b7c6da', 1.55]} />
       <directionalLight
         ref={key}
-        intensity={2.1}
-        color="#fffdf8"
+        intensity={DARK_STAGE ? 3.4 : 2.1}
+        color={DARK_STAGE ? '#fff6ea' : '#fffdf8'}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -82,7 +87,7 @@ export function StudioLights() {
         shadow-radius={3.5}
         shadow-intensity={0.55}
       />
-      <directionalLight ref={fill} intensity={0.45} color="#dfe9ff" />
+      <directionalLight ref={fill} intensity={DARK_STAGE ? 0 : 0.45} color="#dfe9ff" />
     </>
   );
 }

@@ -5,7 +5,7 @@ import { CatmullRomCurve3, Color, Mesh, TubeGeometry } from 'three';
 import { AMBIENT_ROUTES, type AmbientRoute } from '@/data/fleet';
 import { LANE_BY_ID } from '@/data/lanes';
 import { FLAGSHIP, SHIPMENT_IDS, type RouteId, type ShipmentId } from '@/data/shipment';
-import { AMBIENT_FULL, AMBIENT_TINT, MODE_HEX, PALETTE } from '@/lib/palette';
+import { AMBIENT_FULL, AMBIENT_TINT, DARK_ARC, MODE_HEX, PALETTE } from '@/lib/palette';
 import { STAGE } from '@/lib/stage';
 import { arcAt, BASE_ALT, getRoute } from '@/lib/route';
 import { carbonIntensity, cargoAt, type LegSchedule } from '@/lib/schedule';
@@ -42,11 +42,14 @@ function worldLength(routeId: RouteId): number {
   return L;
 }
 
-const DONE = new Color(PALETTE.emerald);
-const ALERT = new Color(PALETTE.crimson);
-const RISK = new Color(PALETTE.amber);
-const CARBON_LO = new Color(PALETTE.emerald);
-const CARBON_HI = new Color(PALETTE.amber);
+// The dark orbital stage uses brighter steps of the same hues (palette.ts DARK_ARC).
+const DARK = STAGE === 'dark';
+const LEG_HEX = DARK ? DARK_ARC : MODE_HEX;
+const DONE = new Color(DARK ? DARK_ARC.done : PALETTE.emerald);
+const ALERT = new Color(DARK ? DARK_ARC.alert : PALETTE.crimson);
+const RISK = new Color(DARK ? DARK_ARC.risk : PALETTE.amber);
+const CARBON_LO = new Color(DARK ? DARK_ARC.done : PALETTE.emerald);
+const CARBON_HI = new Color(DARK ? DARK_ARC.risk : PALETTE.amber);
 const BOOKED = new Color('#3B6FE6');
 const BOOKED_FOCUSED = new Color('#2563EB');
 
@@ -98,7 +101,7 @@ function ArcLeg({ shipmentId, leg, index, ghostBorn, onGone }: LegProps) {
   const { core, halo, depth, uniforms, haloUniforms } = useMemo(() => {
     const u = makeTubeUniforms(ground ? 1.35 : 1.6, 0.000015);
     const haloU = { ...u, uPx: { value: ground ? 5 : 6.5 }, uOpacity: { value: 1 } };
-    u.uColor.value.set(MODE_HEX[leg.mode]);
+    u.uColor.value.set(LEG_HEX[leg.mode]);
     u.uDone.value.copy(DONE);
     u.uAlertColor.value.copy(ALERT);
     u.uRiskColor.value.copy(RISK);

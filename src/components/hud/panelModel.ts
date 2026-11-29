@@ -112,5 +112,6 @@ export function shipmentDetails(def: FleetShipment, schedule: Schedule, plan: Sc
     ...extra,
   ];
   const shown = new Set(kpis.map((k) => k.key));
-  return all.filter((d) => !shown.has(d.key));
+  const seen = new Set<string>();
+  return all.filter((d) => !shown.has(d.key) && !seen.has(d.key) && seen.add(d.key));
 }

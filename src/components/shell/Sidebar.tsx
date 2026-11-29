@@ -278,13 +278,13 @@ function IconBadge({ badge }: { badge: Badge }) {
     return (
       <span className="absolute -top-2 -right-2.5 grid">
         <span className="absolute inset-0 animate-ping rounded-full bg-crimson opacity-40" />
-        <span className="num relative grid h-[16px] min-w-[16px] place-items-center rounded-full bg-crimson px-1 text-[9.5px] font-bold text-white shadow-[0_0_0_2px_white]">
+        <span className="num relative grid h-[16px] min-w-[16px] place-items-center rounded-full bg-crimson px-1 text-[9.5px] font-bold text-white shadow-[0_0_0_2px_var(--badge-ring)]">
           {badge.n > 9 ? '9+' : badge.n}
         </span>
       </span>
     );
   return (
-    <span className="absolute -top-1 -right-1 rounded-full shadow-[0_0_0_2px_white]">
+    <span className="absolute -top-1 -right-1 rounded-full shadow-[0_0_0_2px_var(--badge-ring)]">
       <Dot tone={badge.tone} pulse={badge.pulse} size={7} />
     </span>
   );

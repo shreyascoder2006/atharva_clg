@@ -92,7 +92,7 @@ function PlaceTag({ spec }: { spec: LabelSpec }) {
         <span className="h-[6px] w-[6px] shrink-0 rounded-full border-[1.5px] border-white bg-ink/75 shadow-[0_1px_3px_rgb(15_23_42/0.3)]" />
         <span
           className={`rounded-md bg-[var(--label-bg)] px-1.5 text-[11.5px] leading-[20px] shadow-[inset_0_0_0_1px_var(--label-ring)] ${spec.strong ? 'font-semibold text-ink' : 'font-medium text-muted'}`}
-          style={{ background: 'rgb(255 255 255 / 0.66)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }}
+          style={{ backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }}
         >
           {spec.place.name}
           {spec.place.code && <span className="num ml-1 text-[10px] text-muted">{spec.place.code}</span>}

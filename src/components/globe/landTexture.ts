@@ -1,4 +1,4 @@
-import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, UnsignedShort4444Type, type Texture } from 'three';
 
 import landPaths from '@/data/land-paths.json';
 
@@ -16,13 +16,13 @@ import landPaths from '@/data/land-paths.json';
  */
 export interface DetailMask {
   id: string;
-  texture: CanvasTexture;
+  texture: Texture;
   /** lon0, lon1, lat0, lat1 in degrees. */
   bounds: [number, number, number, number];
 }
 
 export interface LandMasks {
-  global: CanvasTexture;
+  global: Texture;
   details: DetailMask[];
 }
 
@@ -59,8 +59,29 @@ function paint(width: number, height: number, d: string, refWidth: number, coast
   return canvas;
 }
 
-function toTexture(canvas: HTMLCanvasElement, anisotropy: number): CanvasTexture {
-  const tex = new CanvasTexture(canvas);
+/**
+ * Upload a painted mask as 16-bit RGBA4444: half the GPU memory of 8-bit RGBA, and the
+ * channels are data that 16 levels hold well (the shelf is painted in steps of 0.25,
+ * and the land and coast edges only need a soft ramp). That headroom is what lets the
+ * photoreal maps fit the ~150 MB texture budget alongside the masks.
+ *
+ * Rows are flipped while packing (row 0 is north in the canvas, v = 1 on the sphere), so
+ * the texture samples exactly as the flipY CanvasTexture it replaces.
+ */
+function toTexture(canvas: HTMLCanvasElement, anisotropy: number): DataTexture {
+  const { width: w, height: h } = canvas;
+  const px = canvas.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const out = new Uint16Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const src = (h - 1 - y) * w * 4;
+    const dst = y * w;
+    for (let x = 0; x < w; x++) {
+      const i = src + x * 4;
+      out[dst + x] = ((px[i] >> 4) << 12) | ((px[i + 1] >> 4) << 8) | ((px[i + 2] >> 4) << 4) | 0xf;
+    }
+  }
+  canvas.width = canvas.height = 0; // Release the 2D backing store.
+  const tex = new DataTexture(out, w, h, RGBAFormat, UnsignedShort4444Type);
   tex.colorSpace = NoColorSpace;
   tex.generateMipmaps = true;
   tex.minFilter = LinearMipmapLinearFilter;

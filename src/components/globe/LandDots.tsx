@@ -15,7 +15,10 @@ import {
 import dotsData from '@/data/globe-dots.json';
 import { latLonToVector3 } from '@/lib/geo';
 import { PALETTE } from '@/lib/palette';
+import { DARK_STAGE } from '@/lib/stage';
 import { useShipment } from '@/store/shipment';
+import { cloudShift } from './cloudDrift';
+import { loadEarthMaps, onEarthMaps } from './earthTextures';
 import { frame } from './frame';
 import { getLandMasks } from './landTexture';
 
@@ -93,13 +96,32 @@ export function GlobeCore() {
   const { material, uniforms, patches } = useMemo(() => {
     // 8x anisotropy is indistinguishable from 16x at the limb and costs far less.
     const masks = getLandMasks(Math.min(8, gl.capabilities.getMaxAnisotropy()), gl.capabilities.maxTextureSize);
+    // On the photoreal stage the mask-driven surface is only seen at port scale, where it
+    // takes over from the photo: re-tinted to the photo's palette so the switch reads as a
+    // sharpening, not a palette jump.
+    const tint = DARK_STAGE
+      ? { ocean: '#123A5E', oceanDeep: '#0B2946', shelf: '#1E5C74', land: '#5F6743', coast: '#B8B29A' }
+      : { ocean: PALETTE.ocean, oceanDeep: PALETTE.oceanDeep, shelf: '#E1EDF9', land: PALETTE.land, coast: PALETTE.coast };
     const uniforms: Record<string, { value: unknown }> = {
-      uOcean: { value: new Color(PALETTE.ocean) },
-      uOceanDeep: { value: new Color(PALETTE.oceanDeep) },
-      uShelf: { value: new Color('#E1EDF9') },
-      uLand: { value: new Color(PALETTE.land) },
-      uCoast: { value: new Color(PALETTE.coast) },
+      uOcean: { value: new Color(tint.ocean) },
+      uOceanDeep: { value: new Color(tint.oceanDeep) },
+      uShelf: { value: new Color(tint.shelf) },
+      uLand: { value: new Color(tint.land) },
+      uCoast: { value: new Color(tint.coast) },
       uRim: { value: new Color(PALETTE.rim) },
+      // Photoreal stage (PHOTO define): NASA maps, the shared sun, LOD weights.
+      uDay: { value: null },
+      uNight: { value: null },
+      uClouds: { value: null },
+      uReliefMap: { value: null },
+      uHas: { value: new Vector4(0, 0, 0, 0) },
+      uSunView: { value: new Vector3(0, 0, 1) },
+      uSunWorld: { value: new Vector3(0, 0, 1) },
+      uPhoto: { value: 1 },
+      uReliefN: { value: 0 },
+      uCloudShift: { value: 0 },
+      uCloudShadow: { value: 1 },
+      uNightGain: { value: 1.6 },
       uTime: { value: 0 },
       uRelief: { value: 1 },
       uReliefFine: { value: 0 },
@@ -123,6 +145,7 @@ export function GlobeCore() {
     const blend = masks.details.map((_, i) => `if (uDw${i} > 0.0) mask = detail(mask, uD${i}, uB${i}, ll, uDw${i});`).join('\n');
 
     const m = new MeshStandardMaterial({ map: masks.global, roughness: 0.94, metalness: 0 });
+    if (DARK_STAGE) m.defines = { ...m.defines, PHOTO: '' };
 
     m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
       Object.assign(shader.uniforms, uniforms);
@@ -136,6 +159,23 @@ export function GlobeCore() {
           uniform vec3 uOcean, uOceanDeep, uShelf, uLand, uCoast, uRim;
           uniform float uTime, uRelief, uReliefFine, uWave;
           varying vec3 vSphere;
+          #ifdef PHOTO
+          uniform sampler2D uDay, uNight, uClouds, uReliefMap;
+          uniform vec4 uHas;
+          uniform vec3 uSunView, uSunWorld;
+          uniform float uPhoto, uReliefN, uCloudShift, uCloudShadow, uNightGain;
+
+          // ACES filmic fit (Narkowicz). The photoreal surface is tone-mapped here rather
+          // than globally, so arcs, markers and pulses keep their exact token colours.
+          vec3 acesFit(vec3 x) {
+            return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+          }
+
+          // Equirectangular UV of a direction, matching latLonToVector3 and the sphere's UVs.
+          vec2 sphereUv(vec3 p) {
+            return vec2(fract(atan(p.z, -p.x) / 6.28318530718), 0.5 + asin(clamp(p.y, -1.0, 1.0)) / 3.14159265359);
+          }
+          #endif
           ${decl}
           ${SIMPLEX}
 
@@ -172,19 +212,65 @@ export function GlobeCore() {
           vec3 ocean = mix(uOcean, uOceanDeep, smoothstep(20.0, 75.0, abs(ll.y)) * 0.6);
           ocean = mix(ocean * 0.985, uShelf, shelf * 0.9);
           vec3 surface = mix(ocean, uLand, landMask);
+          #ifdef PHOTO
+          // The photo draws its own coasts; at port scale a band would only trace the mask's texels.
+          surface = mix(surface, uCoast, mask.g * 0.15);
+          #else
           surface = mix(surface, uCoast, mask.g * 0.7);
+          #endif
+          float cloudA = 0.0;
+          #ifdef PHOTO
+          if (uHas.x > 0.5 && uPhoto > 0.0) {
+            vec3 photo = texture2D(uDay, vMapUv).rgb;
+            // Grade: a little less saturation and lifted shadows, so the HUD's accent
+            // colours stay the loudest thing on screen.
+            float luma = dot(photo, vec3(0.2126, 0.7152, 0.0722));
+            // Desaturate land only: dark ocean blue turns to charcoal if greyed.
+            photo = mix(vec3(luma), photo, mix(1.08, 0.88, landMask));
+            photo = photo * 0.97 + 0.006;
+            // Ocean: deeper navy at the disc centre, a fresnel lift towards sky blue at
+            // grazing angles, a turquoise tint over the shelves.
+            float f = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
+            float water = 1.0 - landMask;
+            photo = mix(photo, photo * vec3(0.62, 0.72, 0.92), water * f * 0.4);
+            photo = mix(photo, vec3(0.06, 0.16, 0.32), water * pow(1.0 - f, 3.0) * 0.5);
+            photo = mix(photo, photo * vec3(0.82, 1.12, 1.08), shelf * 0.3);
+            surface = mix(surface, photo, uPhoto);
+          }
+          if (uHas.z > 0.5 && uCloudShadow > 0.0) {
+            // The cloud above-and-sunward of this point shades it.
+            vec3 q = normalize(normalize(vSphere) + uSunWorld * 0.006);
+            vec2 cuv = sphereUv(q) + vec2(uCloudShift, 0.0);
+            cloudA = textureGrad(uClouds, cuv, dFdx(vMapUv), dFdy(vMapUv)).r * uCloudShadow;
+            surface *= 1.0 - 0.22 * cloudA;
+          }
+          #endif
           diffuseColor.rgb *= surface;
           `,
         )
         .replace(
           '#include <roughnessmap_fragment>',
           /* glsl */ `#include <roughnessmap_fragment>
-          // Silky daylight ocean against matte porcelain land.
-          roughnessFactor = mix(0.3, 0.92, landMask);`,
+          // Silky ocean (the sun lays a soft glint on it) against matte land.
+          roughnessFactor = mix(0.3, 0.92, landMask);
+          #ifdef PHOTO
+          roughnessFactor = mix(0.52, 0.9, landMask);
+          #endif`,
         )
         .replace(
           '#include <normal_fragment_maps>',
           /* glsl */ `#include <normal_fragment_maps>
+          #ifdef PHOTO
+          // Topography from the NASA-derived normal map (tangent space: x east, y north).
+          if (uHas.w > 0.5 && uReliefN > 0.0) {
+            vec3 tn = texture2D(uReliefMap, vMapUv).xyz * 2.0 - 1.0;
+            vec3 ns = normalize(vSphere);
+            vec3 east = normalize(vec3(ns.z, 0.0, -ns.x) + vec3(1e-5, 0.0, 0.0));
+            vec3 north = cross(ns, east);
+            vec3 wn = normalize(tn.x * east + tn.y * north + tn.z * ns);
+            normal = normalize(mix(normal, normalize((viewMatrix * vec4(wn, 0.0)).xyz), uReliefN * landMask));
+          }
+          #endif
           // Relief on land: two broad octaves always, a fine one as the camera closes in.
           float hLand = 0.0;
           if (uRelief > 0.0) {
@@ -207,19 +293,68 @@ export function GlobeCore() {
         .replace(
           '#include <opaque_fragment>',
           /* glsl */ `
+          #ifdef PHOTO
+          {
+            vec3 nV = normalize(vNormal);
+            float sd = dot(nV, uSunView);
+            // A soft, faintly warm terminator.
+            float band = exp(-pow(sd / 0.16, 2.0));
+            outgoingLight *= mix(vec3(1.0), vec3(1.0, 0.8, 0.58), band * 0.45 * uPhoto);
+            outgoingLight = acesFit(outgoingLight);
+            // City lights on the night side, warm sodium, added after tone mapping so the
+            // brightest can pass the bloom threshold. Clouds dim them.
+            if (uHas.y > 0.5) {
+              float lights = texture2D(uNight, vMapUv).r;
+              float nightSide = smoothstep(0.08, -0.18, sd);
+              outgoingLight += lights * lights * nightSide * uNightGain * vec3(1.0, 0.761, 0.478) * uPhoto * (1.0 - cloudA * 0.7);
+            }
+            // Inner limb haze: blue on the day side, nothing at night. The scattering shell
+            // outside the planet carries the crisp outer edge.
+            float facing = clamp(dot(nV, normalize(vViewPosition)), 0.0, 1.0);
+            float limb = pow(1.0 - facing, 3.2);
+            float day = smoothstep(-0.15, 0.35, sd);
+            outgoingLight = mix(outgoingLight, vec3(0.42, 0.66, 1.0), limb * 0.45 * day);
+          }
+          #else
           // Atmospheric limb: the edge of the sphere lifts towards white, like daylight
           // scattering, so the globe sits in the studio instead of being cut out of it.
           float facing = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
           float limb = pow(1.0 - facing, 2.6);
           outgoingLight = mix(outgoingLight, uRim, limb * 0.72);
+          #endif
           #include <opaque_fragment>`,
         );
     };
     return { material: m, uniforms, patches };
   }, [gl]);
 
+  // Bind the NASA maps as they arrive (placeholder first, then the full set).
+  useEffect(() => {
+    if (!DARK_STAGE) return;
+    const maps = loadEarthMaps(gl);
+    const bind = () => {
+      uniforms.uDay.value = maps.day;
+      uniforms.uNight.value = maps.night;
+      uniforms.uClouds.value = maps.clouds;
+      uniforms.uReliefMap.value = maps.relief;
+      (uniforms.uHas.value as Vector4).set(maps.day ? 1 : 0, maps.night ? 1 : 0, maps.clouds ? 1 : 0, maps.relief ? 1 : 0);
+    };
+    bind();
+    return onEarthMaps(bind);
+  }, [gl, uniforms]);
+
   useFrame(({ camera }) => {
     uniforms.uTime.value = frame.animTime;
+    if (DARK_STAGE) {
+      (uniforms.uSunWorld.value as Vector3).copy(frame.sunDir);
+      (uniforms.uSunView.value as Vector3).copy(frame.sunDir).transformDirection(camera.matrixWorldInverse);
+      uniforms.uPhoto.value = frame.lod.photo;
+      uniforms.uReliefN.value = frame.lod.relief * 0.85;
+      uniforms.uCloudShadow.value = frame.lod.clouds;
+      uniforms.uCloudShift.value = cloudShift();
+      // The broad procedural relief only belongs to the mask surface, under the photo.
+      uniforms.uRelief.value = 1 - frame.lod.photo;
+    }
     uniforms.uReliefFine.value = frame.lod.reliefFine;
     uniforms.uWave.value = frame.lod.waves;
     // A patch is drawn only when the camera is low enough to need it and the patch is

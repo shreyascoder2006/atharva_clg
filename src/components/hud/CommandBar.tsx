@@ -12,6 +12,7 @@ import {
   Ship,
   ShieldAlert,
   Smartphone,
+  Sun,
   TrainFront,
   Truck,
   Zap,
@@ -22,6 +23,7 @@ import { FLEET, MODE_LABEL } from '@/data/fleet';
 import { DISRUPTIONS, ROLE_ORDER, ROLES, SHIPMENT_IDS, type DisruptionKind, type Mode, type ShipmentId } from '@/data/shipment';
 import { formatStamp, formatTime } from '@/lib/format';
 import { cargoAt, batonAt } from '@/lib/schedule';
+import { DARK_STAGE } from '@/lib/stage';
 import { usePlanFor, useScheduleFor, useSelectedSchedule, useShipment, useViewHour } from '@/store/shipment';
 import { useHudLayout } from '@/components/shell/hudLayout';
 import { MenuItem, MenuSeparator, Popover } from './Popover';
@@ -310,6 +312,8 @@ function OverflowMenu({ phone }: { phone: boolean }) {
   const setPhone = useShipment((s) => s.setPhone);
   const reset = useShipment((s) => s.reset);
   const setFocusMode = useShipment((s) => s.setFocusMode);
+  const realSun = useShipment((s) => s.realSun);
+  const setRealSun = useShipment((s) => s.setRealSun);
   const twinOk = useShipment((s) => FLEET[s.selected].twin);
   const role = useShipment((s) => s.role);
   const setRole = useShipment((s) => s.setRole);
@@ -378,6 +382,9 @@ function OverflowMenu({ phone }: { phone: boolean }) {
             }}
           />
           <MenuSeparator />
+          {DARK_STAGE && (
+            <MenuItem icon={<Sun size={14} />} label="Real sun" hint="Day and night follow the timeline's hour" checked={realSun} onSelect={() => setRealSun(!realSun)} />
+          )}
           <MenuItem icon={<Maximize2 size={14} />} label="Focus mode" hint="Globe only, for presenting" kbd="F" onSelect={() => { close(); setFocusMode(true); }} />
           <MenuSeparator />
           <MenuItem

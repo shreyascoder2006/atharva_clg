@@ -336,6 +336,8 @@ function LayersPopover({ phone }: { phone: boolean }) {
   const setLayer = useShipment((s) => s.setLayer);
   const motionPaused = useShipment((s) => s.motionPaused);
   const setMotionPaused = useShipment((s) => s.setMotionPaused);
+  const realSun = useShipment((s) => s.realSun);
+  const setRealSun = useShipment((s) => s.setRealSun);
   const lens = useShipment((s) => s.lens);
   const setLens = useShipment((s) => s.setLens);
   const [expanded, setExpanded] = useState<AmbientMode | null>(null);
@@ -429,6 +431,9 @@ function LayersPopover({ phone }: { phone: boolean }) {
           </section>
 
           <section className="hud-raised divide-y divide-[var(--color-hairline)] rounded-xl">
+            {STAGE === 'dark' && (
+              <ToggleRow label="Real sun" hint="Day and night follow the timeline's hour" checked={realSun} onChange={() => setRealSun(!realSun)} />
+            )}
             <ToggleRow label="Latitude and longitude grid" checked={layers.grid} onChange={() => setLayer('grid', !layers.grid)} />
             <ToggleRow label="Land dot matrix" checked={layers.landDots} onChange={() => setLayer('landDots', !layers.landDots)} />
             <ToggleRow label="Pause globe motion" hint="Stops comets, pulses and drift" checked={motionPaused} onChange={() => setMotionPaused(!motionPaused)} />

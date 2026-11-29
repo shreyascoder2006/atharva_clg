@@ -2,8 +2,10 @@ import { Suspense, useLayoutEffect } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 
 import { useShipment } from '@/store/shipment';
+import { DARK_STAGE } from '@/lib/stage';
 import { AnchorProjector } from './anchors';
-import { Atmosphere } from './Atmosphere';
+import { Atmosphere, AtmosphereScatter } from './Atmosphere';
+import { Clouds } from './Clouds';
 import { CameraRig } from './CameraRig';
 import { CongestionPillars } from './CongestionPillars';
 import { CorridorArcs } from './CorridorArcs';
@@ -16,19 +18,25 @@ import { VectorLines } from './VectorLines';
 import { RoutePicker } from './RoutePicker';
 import { ShipmentMarkers } from './ShipmentMarkers';
 import { SonarField } from './SonarField';
+import { GlobePost, SpaceBackdrop } from './SpaceStage';
+import { Stars } from './Stars';
 import { StudioLights, ViewOffset } from './Studio';
 import { UlipPulse } from './UlipPulse';
 
+/** Phones and small screens skip bloom (and take the lighter texture set). */
+const SMALL_SCREEN = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 700;
+
 /**
- * The globe stage.
+ * The globe stage, in one of two looks (lib/stage.ts):
  *
- * The canvas is transparent so the CSS porcelain sweep behind it is the backdrop: no
- * starfield, no postprocessing. Bloom and vignette were removed with the dark theme;
- * on a light background they only wash the scene out, and dropping the composer
- * restores native MSAA for crisp arcs.
+ * - Dark orbital (default): NASA day/night Earth, clouds, a thin scattering atmosphere,
+ *   stars on a deep-space backdrop, selective bloom and a light vignette.
+ * - Classic (`?globe=classic`): the porcelain studio globe. The canvas is transparent so
+ *   the CSS sweep behind it is the backdrop; no stars, no post-processing.
  *
- * `flat` disables tone mapping so material colours land on the same hex values as the
- * HUD tokens they are meant to match.
+ * `flat` disables renderer tone mapping on both: arcs, markers and pulses must land on
+ * the same hex values as the HUD tokens. The photoreal surface, clouds and atmosphere
+ * tone-map themselves in their own shaders.
  */
 export function GlobeScene({ active = true }: { active?: boolean }) {
   const twinOpen = useShipment((s) => s.twin === 'open');
@@ -40,7 +48,7 @@ export function GlobeScene({ active = true }: { active?: boolean }) {
     <Canvas
       shadows="percentage"
       flat
-      dpr={[1, 2]}
+      dpr={[1, 1.75]}
       frameloop={running ? 'always' : 'never'}
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: 40, near: 0.002, far: 40, position: [0, 0, 4.6] }}
@@ -53,13 +61,22 @@ export function GlobeScene({ active = true }: { active?: boolean }) {
       <StudioLights />
       <ViewOffset />
 
+      {DARK_STAGE && <SpaceBackdrop />}
       <Suspense fallback={null}>
+        {DARK_STAGE && <Stars />}
         <GlobeCore />
         <Graticule />
         <LandDots />
         <VectorLines />
         <PortDioramas />
-        <Atmosphere />
+        {DARK_STAGE ? (
+          <>
+            <Clouds />
+            <AtmosphereScatter />
+          </>
+        ) : (
+          <Atmosphere />
+        )}
         <CongestionPillars />
         <CorridorArcs />
         <SonarField />
@@ -72,6 +89,7 @@ export function GlobeScene({ active = true }: { active?: boolean }) {
 
       <CameraRig />
       <RoutePicker />
+      {DARK_STAGE && !SMALL_SCREEN && <GlobePost />}
     </Canvas>
   );
 }
