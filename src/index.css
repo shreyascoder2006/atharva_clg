@@ -145,6 +145,11 @@
     --hud-ring: rgb(15 23 42 / 0.07);
     --hud-thumb: #ffffff;
     --hud-scroll: rgb(15 23 42 / 0.12);
+    /* Globe labels: bare text on the porcelain globe, dark glass pills on the orbital stage. */
+    --label-bg: transparent;
+    --label-ring: transparent;
+    --label-solid: rgb(255 255 255 / 0.82);
+    --label-solid-ring: rgb(255 255 255 / 0.7);
     /* Status text in darker steps of each hue, so 11–12px labels pass AA on the glass. */
     --tone-text-cobalt: #1d4ed8;
     --tone-text-emerald: #047857;
@@ -175,6 +180,10 @@
     --hud-ring: rgb(255 255 255 / 0.08);
     --hud-thumb: #e8eef7;
     --hud-scroll: rgb(255 255 255 / 0.16);
+    --label-bg: rgb(8 14 28 / 0.6);
+    --label-ring: rgb(255 255 255 / 0.1);
+    --label-solid: rgb(8 14 28 / 0.72);
+    --label-solid-ring: rgb(255 255 255 / 0.1);
     --tone-text-cobalt: #93c5fd;
     --tone-text-emerald: #6ee7b7;
     --tone-text-amber: #fcd34d;

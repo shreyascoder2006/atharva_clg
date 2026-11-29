@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { PLACES, type Place, type RouteId } from '@/data/shipment';
+import { FLAGSHIP, PLACES, type Place, type RouteId, type ShipmentId } from '@/data/shipment';
 import { useSchedule } from '@/store/shipment';
 
 export interface LabelSpec {
@@ -14,6 +14,8 @@ export interface LabelSpec {
   ambient?: boolean;
   /** The ambient corridors this place ends (or sits on). Hovering or tracking one shows the label at any altitude. */
   corridors?: RouteId[];
+  /** The live shipment whose route this node is on: at orbit only the selected one's nodes show. */
+  shipment?: ShipmentId;
 }
 
 /** Endpoints of the ambient corridors, labelled at the lowest priority. */
@@ -66,35 +68,35 @@ export function usePlaceSpecs(): LabelSpec[] {
       ...extra,
     });
     const out: LabelSpec[] = [
-      g(PLACES.jnpt, { strong: true, align: 'below' }),
-      g(PLACES.rotterdam, { strong: true, align: 'left' }),
-      g(PLACES.suez),
-      g(PLACES.babElMandeb, { align: 'left' }),
-      g(PLACES.gibraltar, { align: 'left' }),
-      g(PLACES.jebelAli),
-      l(PLACES.chakan, { strong: true }),
-      l(PLACES.talegaon),
-      l(PLACES.lonavala),
-      l(PLACES.khandala, { align: 'left' }),
+      g(PLACES.jnpt, { strong: true, align: 'below', shipment: FLAGSHIP }),
+      g(PLACES.rotterdam, { strong: true, align: 'left', shipment: FLAGSHIP }),
+      g(PLACES.suez, { shipment: FLAGSHIP }),
+      g(PLACES.babElMandeb, { align: 'left', shipment: FLAGSHIP }),
+      g(PLACES.gibraltar, { align: 'left', shipment: FLAGSHIP }),
+      g(PLACES.jebelAli, { shipment: 'SHP-2611-0494' }),
+      l(PLACES.chakan, { strong: true, shipment: FLAGSHIP }),
+      l(PLACES.talegaon, { shipment: FLAGSHIP }),
+      l(PLACES.lonavala, { shipment: FLAGSHIP }),
+      l(PLACES.khandala, { align: 'left', shipment: FLAGSHIP }),
       l(PLACES.panvel),
       l(PLACES.mumbai, { align: 'left' }),
-      l({ ...PLACES.jnpt, name: 'JNPT · Gate 4' }, { strong: true }),
+      l({ ...PLACES.jnpt, name: 'JNPT · Gate 4' }, { strong: true, shipment: FLAGSHIP }),
 
       // SHP-2611-0519 and SHP-2611-0494.
-      g(PLACES.blr, { strong: true, align: 'below' }),
-      g(PLACES.fra, { strong: true }),
-      g(PLACES.mundra, { strong: true, align: 'left' }),
-      g(PLACES.surat),
-      l(PLACES.ecity, { strong: true }),
-      l(PLACES.blr, { strong: true, align: 'left' }),
-      l({ ...PLACES.mundra, name: 'Mundra · MICT' }, { strong: true, align: 'left' }),
-      l(PLACES.surat, { strong: true }),
+      g(PLACES.blr, { strong: true, align: 'below', shipment: 'SHP-2611-0519' }),
+      g(PLACES.fra, { strong: true, shipment: 'SHP-2611-0519' }),
+      g(PLACES.mundra, { strong: true, align: 'left', shipment: 'SHP-2611-0494' }),
+      g(PLACES.surat, { shipment: 'SHP-2611-0494' }),
+      l(PLACES.ecity, { strong: true, shipment: 'SHP-2611-0519' }),
+      l(PLACES.blr, { strong: true, align: 'left', shipment: 'SHP-2611-0519' }),
+      l({ ...PLACES.mundra, name: 'Mundra · MICT' }, { strong: true, align: 'left', shipment: 'SHP-2611-0494' }),
+      l(PLACES.surat, { strong: true, shipment: 'SHP-2611-0494' }),
 
       // Ambient network ports: at mid zoom, or at any altitude while their corridor is hovered or tracked.
       ...AMBIENT_ENDPOINTS.map(([p, corridors, align]) => g(p, { id: `a:${p.id}`, range: [1.15, 2.2], ambient: true, corridors, align })),
     ];
-    if (routes.has('seaCape')) out.push(g(PLACES.cape, { align: 'left' }));
-    if (routes.has('airDwcAms')) out.push(g(PLACES.schiphol));
+    if (routes.has('seaCape')) out.push(g(PLACES.cape, { align: 'left', shipment: FLAGSHIP }));
+    if (routes.has('airDwcAms')) out.push(g(PLACES.schiphol, { shipment: FLAGSHIP }));
     return out;
   }, [schedule]);
 }

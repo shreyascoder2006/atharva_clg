@@ -125,5 +125,13 @@ async function drawsPerFrame(page) {
   }
   fs.writeFileSync(`${outDir}/${label}-metrics.json`, JSON.stringify({ label, capturedAt: new Date().toISOString(), renderer: 'headless Chromium, SwiftShader (CPU)', results, consoleIssues: errors }, null, 2));
   console.log('console issues:', errors.length); errors.slice(0, 10).forEach((e) => console.log(e));
+  // Acceptance check (redesign #4): after the redesign, no two visible globe labels may
+  // intersect and none may sit under the HUD, in any role zone or at port scale.
+  if (label !== 'before') {
+    const bad = results.filter((r) => r.labelOverlaps.length || r.labelsUnderHud.length);
+    bad.forEach((r) => console.log(`FAIL ${r.viewport} ${r.shot}: overlaps ${JSON.stringify(r.labelOverlaps)} under HUD ${JSON.stringify(r.labelsUnderHud)}`));
+    if (bad.length || errors.length) process.exitCode = 1;
+    else console.log('labels: no overlaps and none under the HUD in', results.length, 'views');
+  }
   await browser.close();
 })();

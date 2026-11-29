@@ -14,6 +14,14 @@ import { usePlaceSpecs } from './placeSpecs';
 const cam = new Vector3();
 const PORT_IDS = new Set(PORTS.map((p) => p.id));
 
+/** Ports and chokepoints that are part of a live exception. */
+function isAlerting(id: string, st: ReturnType<typeof useShipment.getState>): boolean {
+  if (id === 'mundra') return st.hold0494 === 'active';
+  if (id === 'babElMandeb') return st.redSea === 'active';
+  if (id === 'jnpt') return st.customs === 'active';
+  return false;
+}
+
 export function PlaceLabels() {
   const specs = usePlaceSpecs();
   const points = useMemo(
@@ -38,8 +46,12 @@ export function PlaceLabels() {
         networkOff = on.length === 0;
         if (on.some((r) => r === pick.ambient || r === st.focus?.routeId)) edge = 1;
       }
-      const yield_ = (riskLens && spec.range[0] > 0 && PORT_IDS.has(spec.place.id)) || (spec.ambient && (!st.showNetwork || networkOff)) ? 0 : 1;
+      // Another shipment's nodes show only while its route is hovered, unless they are alerting.
+      const alerting = isAlerting(spec.place.id, st);
+      const offRoute = !!spec.shipment && spec.shipment !== st.selected && spec.shipment !== pick.hovered && !alerting;
+      const yield_ = (riskLens && spec.range[0] > 0 && PORT_IDS.has(spec.place.id)) || (spec.ambient && (!st.showNetwork || networkOff)) || offRoute ? 0 : 1;
       a.opacity = yield_ * edge * Math.max(0, Math.min(1, (facing(camera, position) - 0.08) / 0.2));
+      a.priority = spec.ambient ? 6 : spec.shipment === st.selected ? 1 : alerting ? 2 : 3;
     }
   });
 
