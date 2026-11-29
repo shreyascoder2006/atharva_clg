@@ -1,0 +1,59 @@
+{
+  "viewport": "1600x900",
+  "renderer": "headless Chromium, SwiftShader (CPU rendering, no GPU)",
+  "note": "Frame times are CPU-rendered and only comparable before vs after on this machine.",
+  "median": {
+    "firstFrameMs": 1368,
+    "loadMs": 444,
+    "drawsPerFrame": 58,
+    "medianFrameMs": 366.7,
+    "p95FrameMs": 516.6,
+    "textureMB": 163.2,
+    "textures": 11,
+    "programs": 15,
+    "transferKB": 775,
+    "imageKB": 0,
+    "jsHeapMB": 24.8
+  },
+  "runs": [
+    {
+      "firstFrameMs": 1335,
+      "loadMs": 364,
+      "drawsPerFrame": 58,
+      "medianFrameMs": 366.6,
+      "p95FrameMs": 500,
+      "textureMB": 163.2,
+      "textures": 11,
+      "programs": 15,
+      "transferKB": 775,
+      "imageKB": 0,
+      "jsHeapMB": 23.4
+    },
+    {
+      "firstFrameMs": 1368,
+      "loadMs": 444,
+      "drawsPerFrame": 58,
+      "medianFrameMs": 416.6,
+      "p95FrameMs": 583.3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "programs": 15,
+      "transferKB": 775,
+      "imageKB": 0,
+      "jsHeapMB": 29.8
+    },
+    {
+      "firstFrameMs": 1387,
+      "loadMs": 479,
+      "drawsPerFrame": 58,
+      "medianFrameMs": 366.7,
+      "p95FrameMs": 516.6,
+      "textureMB": 163.2,
+      "textures": 11,
+      "programs": 15,
+      "transferKB": 775,
+      "imageKB": 0,
+      "jsHeapMB": 24.8
+    }
+  ]
+}

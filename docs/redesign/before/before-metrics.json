@@ -1,0 +1,702 @@
+{
+  "label": "before",
+  "capturedAt": "2026-11-29T16:33:33.789Z",
+  "renderer": "headless Chromium, SwiftShader (CPU)",
+  "results": [
+    {
+      "viewport": "1366x768",
+      "shot": "1-exporter",
+      "file": "1366x768-1-exporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Exporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 33.9,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Jebel AliAEJEA \u00d7 MundraINMUN",
+        "Jebel AliAEJEA \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4",
+        "MundraINMUN \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [
+        "Port of RotterdamNLRTM",
+        "Gibraltar",
+        "Bengaluru Air CargoBLR",
+        "Surat \u00b7 Sachin GIDC"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 2.95,
+      "draws": 58,
+      "msPerFrame": 308.7
+    },
+    {
+      "viewport": "1366x768",
+      "shot": "2-forwarder",
+      "file": "1366x768-2-forwarder.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Freight Forwarder workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 33.9,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Surat \u00b7 Sachin GIDC \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [
+        "JNPT \u00b7 Nhava ShevaINNSA",
+        "Suez CanalEGSUZ",
+        "Bab-el-Mandeb",
+        "Bengaluru Air CargoBLR",
+        "Surat \u00b7 Sachin GIDC",
+        "SingaporeSGSIN",
+        "ColomboLKCMB",
+        "MombasaKEMBA"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 1.25,
+      "draws": 54,
+      "msPerFrame": 316.2
+    },
+    {
+      "viewport": "1366x768",
+      "shot": "3-broker",
+      "file": "1366x768-3-broker.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Customs Broker workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 33.9,
+      "labelsVisible": 5,
+      "labelOverlaps": [],
+      "labelsUnderHud": [
+        "Mumbai",
+        "JNPT \u00b7 Gate 4INNSA"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.0048,
+      "draws": 131,
+      "msPerFrame": 377.5
+    },
+    {
+      "viewport": "1366x768",
+      "shot": "4-transporter",
+      "file": "1366x768-4-transporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Transporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 33.9,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Talegaon ICD \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Lonavala \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Khandala Ghat \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Panvel \u00d7 JNPT \u00b7 Gate 4INNSA",
+        "JNPT \u00b7 Gate 4INNSA \u00d7 Customs Yard",
+        "Berth 4 \u00b7 JNPT \u00d7 Gate-In Lane",
+        "Berth 4 \u00b7 JNPT \u00d7 Customs Yard",
+        "Gate-In Lane \u00d7 Customs Yard"
+      ],
+      "labelsUnderHud": [
+        "Chakan MIDC",
+        "Talegaon ICD",
+        "Mumbai",
+        "JNPT \u00b7 Gate 4INNSA",
+        "Berth 4 \u00b7 JNPT",
+        "Gate-In Lane",
+        "Customs Yard"
+      ],
+      "mismatchTextNodes": 2,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.024,
+      "draws": 137,
+      "msPerFrame": 387.4
+    },
+    {
+      "viewport": "1366x768",
+      "shot": "5-jnpt-port",
+      "file": "1366x768-5-jnpt-port.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Transporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 33.9,
+      "labelsVisible": 6,
+      "labelOverlaps": [],
+      "labelsUnderHud": [
+        "Panvel",
+        "Mumbai"
+      ],
+      "mismatchTextNodes": 2,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.0071,
+      "draws": 131,
+      "msPerFrame": 387.4
+    },
+    {
+      "viewport": "1600x900",
+      "shot": "1-exporter",
+      "file": "1600x900-1-exporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "21:59:12IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Exporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 42.5,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Jebel AliAEJEA \u00d7 MundraINMUN",
+        "Jebel AliAEJEA \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4",
+        "MundraINMUN \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 2.95,
+      "draws": 58,
+      "msPerFrame": 351.4
+    },
+    {
+      "viewport": "1600x900",
+      "shot": "2-forwarder",
+      "file": "1600x900-2-forwarder.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "21:59:26IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Freight Forwarder workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 42.5,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Surat \u00b7 Sachin GIDC \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [
+        "Suez CanalEGSUZ",
+        "Bab-el-Mandeb",
+        "Bengaluru Air CargoBLR",
+        "SingaporeSGSIN",
+        "ColomboLKCMB",
+        "MombasaKEMBA"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 1.25,
+      "draws": 54,
+      "msPerFrame": 417.9
+    },
+    {
+      "viewport": "1600x900",
+      "shot": "3-broker",
+      "file": "1600x900-3-broker.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "21:59:45IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Customs Broker workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 42.5,
+      "labelsVisible": 5,
+      "labelOverlaps": [],
+      "labelsUnderHud": [
+        "Mumbai",
+        "JNPT \u00b7 Gate 4INNSA"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.0048,
+      "draws": 131,
+      "msPerFrame": 531
+    },
+    {
+      "viewport": "1600x900",
+      "shot": "4-transporter",
+      "file": "1600x900-4-transporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:00:04IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Transporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 42.5,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Talegaon ICD \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Lonavala \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Berth 4 \u00b7 JNPT \u00d7 Gate-In Lane",
+        "Berth 4 \u00b7 JNPT \u00d7 Customs Yard"
+      ],
+      "labelsUnderHud": [
+        "Chakan MIDC",
+        "Mumbai",
+        "Berth 4 \u00b7 JNPT"
+      ],
+      "mismatchTextNodes": 2,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.024,
+      "draws": 137,
+      "msPerFrame": 524.1
+    },
+    {
+      "viewport": "1600x900",
+      "shot": "5-jnpt-port",
+      "file": "1600x900-5-jnpt-port.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:00:22IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Transporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 42.5,
+      "labelsVisible": 6,
+      "labelOverlaps": [],
+      "labelsUnderHud": [
+        "Panvel",
+        "Mumbai"
+      ],
+      "mismatchTextNodes": 2,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.0071,
+      "draws": 131,
+      "msPerFrame": 491.1
+    },
+    {
+      "viewport": "1920x1080",
+      "shot": "1-exporter",
+      "file": "1920x1080-1-exporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:00:51IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Exporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 53.2,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Jebel AliAEJEA \u00d7 MundraINMUN",
+        "Jebel AliAEJEA \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4",
+        "MundraINMUN \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 2.95,
+      "draws": 58,
+      "msPerFrame": 503.3
+    },
+    {
+      "viewport": "1920x1080",
+      "shot": "2-forwarder",
+      "file": "1920x1080-2-forwarder.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:01:10IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Freight Forwarder workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 53.2,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Surat \u00b7 Sachin GIDC \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [
+        "SingaporeSGSIN",
+        "ColomboLKCMB",
+        "MombasaKEMBA"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 1.25,
+      "draws": 54,
+      "msPerFrame": 567.2
+    },
+    {
+      "viewport": "1920x1080",
+      "shot": "3-broker",
+      "file": "1920x1080-3-broker.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:01:35IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Customs Broker workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 53.2,
+      "labelsVisible": 5,
+      "labelOverlaps": [],
+      "labelsUnderHud": [
+        "Mumbai"
+      ],
+      "mismatchTextNodes": 3,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.0048,
+      "draws": 131,
+      "msPerFrame": 761.8
+    },
+    {
+      "viewport": "1920x1080",
+      "shot": "4-transporter",
+      "file": "1920x1080-4-transporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:02:02IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Transporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 53.2,
+      "labelsVisible": 11,
+      "labelOverlaps": [
+        "Talegaon ICD \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Lonavala \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Berth 4 \u00b7 JNPT \u00d7 Gate-In Lane",
+        "Berth 4 \u00b7 JNPT \u00d7 Customs Yard"
+      ],
+      "labelsUnderHud": [
+        "Mumbai"
+      ],
+      "mismatchTextNodes": 2,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.024,
+      "draws": 137,
+      "msPerFrame": 740.5
+    },
+    {
+      "viewport": "1920x1080",
+      "shot": "5-jnpt-port",
+      "file": "1920x1080-5-jnpt-port.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Shipments3OperationsSHP-2611",
+        "Stakeholder lens",
+        "22:02:25IST \u00b7 Live",
+        "AI Document X-Ray",
+        "Orbital-to-container 3D carg",
+        "Simulate",
+        "Reset demo",
+        "Transporter workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 53.2,
+      "labelsVisible": 6,
+      "labelOverlaps": [],
+      "labelsUnderHud": [],
+      "mismatchTextNodes": 2,
+      "textureMB": 163.2,
+      "textures": 11,
+      "altitude": 0.0079,
+      "draws": 131,
+      "msPerFrame": 743.3
+    },
+    {
+      "viewport": "390x844",
+      "shot": "1-exporter",
+      "file": "390x844-1-exporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Simulate",
+        "Workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 63.2,
+      "labelsVisible": 10,
+      "labelOverlaps": [
+        "Jebel AliAEJEA \u00d7 MundraINMUN",
+        "Jebel AliAEJEA \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4",
+        "MundraINMUN \u00d7 RPOSPU 482190 82h 40m\u2192 JNPT Gate 4OSPU 4"
+      ],
+      "labelsUnderHud": [
+        "Port of RotterdamNLRTM",
+        "Frankfurt CargoCityFRA"
+      ],
+      "mismatchTextNodes": 0,
+      "textureMB": 120.5,
+      "textures": 11,
+      "altitude": 2.95,
+      "draws": 57,
+      "msPerFrame": 186.8
+    },
+    {
+      "viewport": "390x844",
+      "shot": "2-forwarder",
+      "file": "390x844-2-forwarder.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Simulate",
+        "Workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 63.2,
+      "labelsVisible": 5,
+      "labelOverlaps": [],
+      "labelsUnderHud": [],
+      "mismatchTextNodes": 0,
+      "textureMB": 120.5,
+      "textures": 11,
+      "altitude": 1.25,
+      "draws": 43,
+      "msPerFrame": 129.1
+    },
+    {
+      "viewport": "390x844",
+      "shot": "3-broker",
+      "file": "390x844-3-broker.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Simulate",
+        "Workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 63.2,
+      "labelsVisible": 4,
+      "labelOverlaps": [],
+      "labelsUnderHud": [
+        "JNPT \u00b7 Gate 4INNSA",
+        "Berth 4 \u00b7 JNPT"
+      ],
+      "mismatchTextNodes": 0,
+      "textureMB": 120.5,
+      "textures": 11,
+      "altitude": 0.0048,
+      "draws": 131,
+      "msPerFrame": 173.9
+    },
+    {
+      "viewport": "390x844",
+      "shot": "4-transporter",
+      "file": "390x844-4-transporter.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Simulate",
+        "Workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 63.2,
+      "labelsVisible": 6,
+      "labelOverlaps": [
+        "Lonavala \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Khandala Ghat \u00d7 RPOSPU 482190 82h 39m\u2192 JNPT Gate 4OSPU 4",
+        "Panvel \u00d7 JNPT \u00b7 Gate 4INNSA",
+        "JNPT \u00b7 Gate 4INNSA \u00d7 Customs Yard"
+      ],
+      "labelsUnderHud": [
+        "Panvel",
+        "JNPT \u00b7 Gate 4INNSA"
+      ],
+      "mismatchTextNodes": 0,
+      "textureMB": 120.5,
+      "textures": 11,
+      "altitude": 0.024,
+      "draws": 70,
+      "msPerFrame": 167.8
+    },
+    {
+      "viewport": "390x844",
+      "shot": "5-jnpt-port",
+      "file": "390x844-5-jnpt-port.jpg",
+      "surfaces": [
+        "One Shipment \u00b7 One PlatformD",
+        "Globe lens",
+        "Stakeholder lens",
+        "AI Document X-Ray",
+        "Simulate",
+        "Workspace",
+        "4D Timeline\u25cf LIVESun 29 Nov ",
+        "Open driver mobile simulator",
+        "Workspaces"
+      ],
+      "unobstructedPct": 63.2,
+      "labelsVisible": 4,
+      "labelOverlaps": [],
+      "labelsUnderHud": [],
+      "mismatchTextNodes": 0,
+      "textureMB": 120.5,
+      "textures": 11,
+      "altitude": 0.0071,
+      "draws": 131,
+      "msPerFrame": 171.8
+    }
+  ],
+  "consoleIssues": [],
+  "notes": [
+    "surfaces counts each toolbar button separately; the logical persistent surfaces are 9 (see AUDIT.md).",
+    "mismatchTextNodes per shot counted leaf elements only and missed the status chip. Corrected count of on-screen text mentions at the default zone: 1366x768 = 6, 1920x1080 = 6, 390x844 = 1. Non-text markers add 4 more on desktop (X-Ray badge, rail dot, two document-row dots).",
+    "textureMB is an estimate: level-0 width x height x 4 bytes, x4/3 when mipmapped. Land masks account for 98.4 MB of it.",
+    "msPerFrame is SwiftShader CPU rendering and only comparable before vs after on this machine."
+  ],
+  "mismatchMentionsCorrected": {
+    "1366x768": 6,
+    "1920x1080": 6,
+    "390x844": 1
+  }
+}
