@@ -87,8 +87,8 @@ function Yard({ material }: { material: MeshStandardMaterial }) {
 /** Ship-to-shore gantry crane: legs, portal beams, boom over the water, moving trolley. */
 function Crane({ x, material, accent, phase }: { x: number; material: MeshStandardMaterial; accent: MeshStandardMaterial; phase: number }) {
   const trolley = useRef<Mesh>(null);
-  useFrame(({ clock }) => {
-    if (trolley.current) trolley.current.position.z = 0.15 + (Math.sin(clock.elapsedTime * 0.6 + phase) * 0.5 + 0.5) * 0.55 - 0.3;
+  useFrame(() => {
+    if (trolley.current) trolley.current.position.z = 0.15 + (Math.sin(frame.animTime * 0.6 + phase) * 0.5 + 0.5) * 0.55 - 0.3;
   });
   const leg = (lx: number, lz: number) => (
     <mesh position={[x + lx, 0, lz]} geometry={UNIT} scale={[0.02, 0.34, 0.02]} material={material} castShadow />
@@ -173,11 +173,11 @@ function Terminal({ def, mats, ripple }: { def: DioramaDef; mats: Mats; ripple: 
 /** Suez: the canal itself, its banks, a bypass channel and a northbound convoy. */
 function Canal({ def, mats, ripple }: { def: DioramaDef; mats: Mats; ripple: ShaderMaterial }) {
   const convoy = useRef<Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(() => {
     const g = convoy.current;
     if (!g) return;
     g.children.forEach((c, i) => {
-      c.position.x = ((clock.elapsedTime * 0.05 + i * 0.32) % 1) * 4.6 - 2.3;
+      c.position.x = ((frame.animTime * 0.05 + i * 0.32) % 1) * 4.6 - 2.3;
     });
   });
   return (
@@ -280,7 +280,7 @@ function Diorama({ def }: { def: DioramaDef }) {
     return { position, quaternion: g.quaternion.clone() };
   }, [def]);
 
-  useFrame(({ camera, clock }) => {
+  useFrame(({ camera }) => {
     const g = root.current;
     if (!g) return;
     const dist = camera.getWorldPosition(cam).distanceTo(position);
@@ -296,7 +296,7 @@ function Diorama({ def }: { def: DioramaDef }) {
     }
     // Mundra's customs pad reads crimson while 0494 is on hold.
     if (def.id === 'mundra') mats.customs.color.set(useShipment.getState().hold0494 === 'active' ? PALETTE.crimson : PALETTE.emerald);
-    ripple.uniforms.uTime.value = clock.elapsedTime;
+    ripple.uniforms.uTime.value = frame.animTime;
     ripple.uniforms.uOpacity.value = fade;
   });
 

@@ -119,7 +119,7 @@ function ShipmentMarker({ id }: { id: ShipmentId }) {
     [],
   );
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const g = group.current;
     const t = frame.tracks[id];
     if (!g || !t) return;
@@ -154,7 +154,7 @@ function ShipmentMarker({ id }: { id: ShipmentId }) {
       (id === 'SHP-2611-0494' && st.hold0494 === 'active' && t.phase === 'port') ||
       (id === 'SHP-2611-0482' && st.customs === 'active' && t.phase !== 'main');
     mats.pulse.uniforms.uColor.value.set(inAlert ? PALETTE.crimson : PALETTE.cobalt);
-    mats.pulse.uniforms.uTime.value = clock.elapsedTime;
+    mats.pulse.uniforms.uTime.value = frame.animTime;
     mats.pulse.uniforms.uOpacity.value = e * vis;
     if (pulse.current) {
       pulse.current.visible = e > 0.02;
@@ -191,7 +191,7 @@ function ShipmentMarker({ id }: { id: ShipmentId }) {
 
       // Wakes and contrails only appear closer in, and only when the vehicle is moving.
       const trail = lv * lerp(0.35, 1, e) * vis * (t.moving ? 1 : 0);
-      mats.wake.uniforms.uTime.value = clock.elapsedTime;
+      mats.wake.uniforms.uTime.value = frame.animTime;
       mats.wake.uniforms.uOpacity.value = trail * smooth(1.3, 0.4, alt) * 0.85;
       mats.contrail.uniforms.uOpacity.value = trail * 0.75;
       if (wake.current) wake.current.visible = t.mode === 'sea' && mats.wake.uniforms.uOpacity.value > 0.01;
@@ -274,7 +274,7 @@ function HubRing({ id, place, milestone }: { id: ShipmentId; place: keyof typeof
   const base = useMemo(() => latLonToVector3(PLACES[place].at[0], PLACES[place].at[1], 1), [place]);
   const shown = useRef(0);
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const m = ref.current;
     const t = frame.tracks[id];
     if (!m || !t) return;
@@ -291,7 +291,7 @@ function HubRing({ id, place, milestone }: { id: ShipmentId; place: keyof typeof
     const held = (id === 'SHP-2611-0494' && place === 'mundra' && st.hold0494 === 'active') || (!!ms?.blocked && !done);
     mat.uniforms.uColor.value.set(held ? PALETTE.crimson : done ? PALETTE.emerald : PALETTE.cobalt);
     mat.uniforms.uPulse.value = held ? 1 : 0.35;
-    mat.uniforms.uTime.value = clock.elapsedTime;
+    mat.uniforms.uTime.value = frame.animTime;
     const vis = Math.max(0, Math.min(1, (facing(camera, base) - 0.02) / 0.15));
     mat.uniforms.uOpacity.value = shown.current * vis;
   });
@@ -352,7 +352,7 @@ function RadarAura() {
   const mat = useMemo(() => radarMaterial(), []);
   const shown = useRef(0);
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const m = ref.current;
     const st = useShipment.getState();
     const t = frame.tracks[st.selected];
@@ -367,7 +367,7 @@ function RadarAura() {
     m.position.copy(radarGround);
     m.quaternion.setFromUnitVectors(Z_AXIS, radarUp);
     m.scale.setScalar(pxAt(camera, radarGround) * lerp(30, 58, frame.lod.vehicles));
-    mat.uniforms.uTime.value = clock.elapsedTime;
+    mat.uniforms.uTime.value = frame.animTime;
     mat.uniforms.uOpacity.value = shown.current * 0.85;
     mat.uniforms.uColor.value.set(t.schedule.alert ? PALETTE.crimson : PALETTE.cobalt);
   });

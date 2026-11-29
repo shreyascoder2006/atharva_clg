@@ -44,6 +44,18 @@ import {
 } from '@/lib/schedule';
 
 export type Lens = 'operations' | 'risk' | 'carbon' | 'ulip';
+export type LabelDensity = 'quiet' | 'normal' | 'dense';
+
+export interface GlobeLayers {
+  /** How many globe labels may show at once (phase 6 collision cap). */
+  labelDensity: LabelDensity;
+  /** The latitude/longitude grid. */
+  grid: boolean;
+  /** The Fibonacci land-dot matrix. */
+  landDots: boolean;
+}
+
+const prefersReducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 export type TwinState = 'closed' | 'diving' | 'open';
 export type SonarTone = 'emerald' | 'crimson' | 'cobalt' | 'amber';
 
@@ -184,6 +196,18 @@ export interface ShipmentState extends Facts {
   twinLoaded: boolean;
   phoneOpen: boolean;
   panelOpen: boolean;
+  /** The timeline strip expanded to show the escrow pipeline. */
+  timelineOpen: boolean;
+  /** Presenting: everything but the command bar and the collapsed timeline is hidden. */
+  focusMode: boolean;
+  /** The command bar's shipment switcher popover (also opened with ⌘K / Ctrl+K). */
+  switcherOpen: boolean;
+  /** The active lens's legend card above the lens control. */
+  legendOpen: boolean;
+  /** Globe layers from the Layers popover. */
+  layers: GlobeLayers;
+  /** Ambient globe motion (comets, sonar, idle sway) stopped. Starts on under prefers-reduced-motion. */
+  motionPaused: boolean;
 
   setView: (view: ViewId) => void;
   toggleNav: () => void;
@@ -215,6 +239,13 @@ export interface ShipmentState extends Facts {
   setXray: (open: boolean) => void;
   setPhone: (open: boolean) => void;
   togglePanel: () => void;
+  setPanel: (open: boolean) => void;
+  toggleTimeline: () => void;
+  setFocusMode: (on: boolean) => void;
+  setSwitcher: (open: boolean) => void;
+  setLegend: (open: boolean) => void;
+  setLayer: <K extends keyof GlobeLayers>(key: K, value: GlobeLayers[K]) => void;
+  setMotionPaused: (paused: boolean) => void;
   startDive: () => void;
   finishDive: () => void;
   closeTwin: () => void;
@@ -421,6 +452,12 @@ export const useShipment = create<ShipmentState>((set, get) => {
     twinLoaded: false,
     phoneOpen: false,
     panelOpen: typeof window === 'undefined' || window.innerWidth >= 1100,
+    timelineOpen: false,
+    focusMode: false,
+    switcherOpen: false,
+    legendOpen: false,
+    layers: { labelDensity: 'normal', grid: true, landDots: true },
+    motionPaused: prefersReducedMotion(),
 
     setView: (view) => {
       if (get().view === view) return;
@@ -609,7 +646,7 @@ export const useShipment = create<ShipmentState>((set, get) => {
       });
     },
     setRole: (role) => set((s) => ({ role, flightNonce: s.flightNonce + 1 })),
-    setLens: (lens) => set({ lens, sidebarTab: 'lens', sidebarOpen: true }),
+    setLens: (lens) => set({ lens, sidebarTab: 'lens', sidebarOpen: true, legendOpen: lens !== 'operations' }),
     tick: () => set({ nowH: liveHour() }),
     scrub: (h) => set({ viewH: h }),
 
@@ -621,6 +658,13 @@ export const useShipment = create<ShipmentState>((set, get) => {
       ),
     setPhone: (phoneOpen) => set({ phoneOpen }),
     togglePanel: () => set((s) => ({ panelOpen: !s.panelOpen })),
+    setPanel: (panelOpen) => set({ panelOpen }),
+    toggleTimeline: () => set((s) => ({ timelineOpen: !s.timelineOpen })),
+    setFocusMode: (focusMode) => set({ focusMode }),
+    setSwitcher: (switcherOpen) => set({ switcherOpen }),
+    setLegend: (legendOpen) => set({ legendOpen }),
+    setLayer: (key, value) => set((s) => ({ layers: { ...s.layers, [key]: value } })),
+    setMotionPaused: (motionPaused) => set({ motionPaused }),
     startDive: () => {
       const s = get();
       if (s.twin !== 'closed') return;

@@ -18,6 +18,7 @@ import { Dot, Kbd, RoleAvatar } from '@/components/hud/ui';
 import { ROLE_ORDER, ROLES } from '@/data/shipment';
 import { VIEWS, type ViewId } from '@/lib/routes';
 import { TONE_HEX, type Tone } from '@/lib/palette';
+import { DARK_STAGE } from '@/lib/stage';
 import { partyOf, unreadCount, useShipment } from '@/store/shipment';
 import { RAIL_COLLAPSED, RAIL_EXPANDED, useIsMobile } from './layout';
 
@@ -34,14 +35,15 @@ const ICON: Record<ViewId, LucideIcon> = {
 type Badge = { kind: 'dot'; tone: Tone; pulse?: boolean; label: string } | { kind: 'count'; n: number; label: string };
 
 /** Live badges, straight from the store so every dashboard agrees with the rail. */
-function useBadges(): Partial<Record<ViewId, Badge>> {
+function useBadges(onTower: boolean): Partial<Record<ViewId, Badge>> {
   const disruption = useShipment((s) => s.disruption);
   const hold = useShipment((s) => s.hold0494 === 'active');
   const docsVerified = useShipment((s) => s.docsVerified);
   const unread = useShipment((s) => unreadCount(s));
   const out: Partial<Record<ViewId, Badge>> = {};
   if (disruption) out.tower = { kind: 'dot', tone: 'crimson', pulse: true, label: 'Disruption live' };
-  if (!docsVerified) out.documents = { kind: 'dot', tone: 'crimson', pulse: true, label: '1 document mismatch' };
+  // On the Control Tower the command bar and the Next step card already say it.
+  if (!docsVerified && !onTower) out.documents = { kind: 'dot', tone: 'crimson', pulse: true, label: '1 document mismatch' };
   if (unread) out.comms = { kind: 'count', n: unread, label: `${unread} unread` };
   if (disruption || hold) out.financials = { kind: 'dot', tone: 'amber', label: 'Demurrage accruing' };
   return out;
@@ -57,17 +59,23 @@ export function Sidebar() {
   const collapsed = useShipment((s) => s.navCollapsed);
   const toggle = useShipment((s) => s.toggleNav);
   const mobile = useIsMobile();
-  const badges = useBadges();
+  const onTower = view === 'tower';
+  const badges = useBadges(onTower);
   const expanded = !collapsed;
+  // The rail cross-fades to dark glass over the dark orbital stage, and back on the dashboards.
+  const dark = DARK_STAGE && onTower;
   const width = expanded ? RAIL_EXPANDED : RAIL_COLLAPSED;
 
-  if (mobile) return <TabBar view={view} onPick={setView} badges={badges} />;
+  if (mobile) return <TabBar view={view} onPick={setView} badges={badges} dark={dark} />;
 
   return (
     <>
       <motion.nav
         aria-label="Workspaces"
-        className="absolute inset-y-0 left-0 z-50 flex flex-col border-r border-[rgba(15,23,42,0.08)] bg-white/80 py-3 shadow-[inset_-1px_0_0_rgba(255,255,255,0.9),12px_0_32px_rgba(15,23,42,0.06)] backdrop-blur-xl"
+        data-stage={dark ? 'dark' : undefined}
+        className={`absolute inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--color-hairline)] bg-[var(--hud-glass)] py-3 backdrop-blur-xl transition-[background-color,border-color,color,box-shadow] duration-300 ${
+          dark ? 'shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]' : 'shadow-[inset_-1px_0_0_rgba(255,255,255,0.9),12px_0_32px_rgba(15,23,42,0.06)]'
+        }`}
         initial={false}
         animate={{ width }}
         transition={{ type: 'spring', stiffness: 380, damping: 38 }}
@@ -85,7 +93,7 @@ export function Sidebar() {
           </Reveal>
         </div>
 
-        <div className="mx-3 my-3 h-px bg-[rgba(15,23,42,0.08)]" />
+        <div className="mx-3 my-3 h-px bg-[var(--color-hairline)]" />
 
         <Reveal show={expanded} className="shrink-0">
           <div className="eyebrow px-5 pb-1.5 whitespace-nowrap">Workspaces</div>
@@ -122,8 +130,12 @@ export function Sidebar() {
               </span>
             </Reveal>
           </button>
-          <div className="h-px bg-[rgba(15,23,42,0.08)]" />
-          <RoleIndicator expanded={expanded} />
+          {!onTower && (
+            <>
+              <div className="h-px bg-[var(--color-hairline)]" />
+              <RoleIndicator expanded={expanded} />
+            </>
+          )}
         </div>
       </motion.nav>
     </>
@@ -142,11 +154,14 @@ const TAB_LABEL: Record<ViewId, string> = {
 };
 
 /** Phones: the workspaces as a bottom tab bar, so every page keeps the full width. */
-function TabBar({ view, onPick, badges }: { view: ViewId; onPick: (v: ViewId) => void; badges: Partial<Record<ViewId, Badge>> }) {
+function TabBar({ view, onPick, badges, dark }: { view: ViewId; onPick: (v: ViewId) => void; badges: Partial<Record<ViewId, Badge>>; dark: boolean }) {
   return (
     <nav
       aria-label="Workspaces"
-      className="absolute inset-x-0 bottom-0 z-50 flex h-[var(--navb)] items-stretch border-t border-[rgba(15,23,42,0.08)] bg-white/85 px-0.5 pb-[env(safe-area-inset-bottom)] shadow-[0_-12px_32px_rgba(15,23,42,0.06)] backdrop-blur-xl"
+      data-stage={dark ? 'dark' : undefined}
+      className={`absolute inset-x-0 bottom-0 z-50 flex h-[var(--navb)] items-stretch border-t border-[var(--color-hairline)] px-0.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl transition-[background-color,border-color] duration-300 ${
+        dark ? 'bg-[var(--hud-glass-strong)]' : 'bg-white/85 shadow-[0_-12px_32px_rgba(15,23,42,0.06)]'
+      }`}
     >
       {VIEWS.map((v) => {
         const Icon = ICON[v.id];

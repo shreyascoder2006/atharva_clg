@@ -19,6 +19,7 @@ import { ESCROW, ROLES, SHIPMENT } from '@/data/shipment';
 import { formatDuration, formatTime } from '@/lib/format';
 import { PALETTE } from '@/lib/palette';
 import { useSchedule, useShipment } from '@/store/shipment';
+import { GAP, useHudLayout } from '@/components/shell/hudLayout';
 
 type Stage = 'idle' | 'camera' | 'uploading' | 'done';
 
@@ -30,41 +31,48 @@ type Stage = 'idle' | 'camera' | 'uploading' | 'done';
 export function DriverPhone() {
   const open = useShipment((s) => s.phoneOpen);
   const setPhone = useShipment((s) => s.setPhone);
+  const layout = useHudLayout();
 
   return (
-    <>
-      <AnimatePresence>
-        {!open && (
-          <motion.button
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.9 }}
-            onClick={() => setPhone(true)}
-            className="glass absolute bottom-[calc(16px+var(--navb))] left-[calc(var(--rail)+16px)] z-30 grid h-[56px] w-[56px] place-items-center rounded-2xl text-violet transition-transform hover:scale-[1.04]"
-            title="Driver mobile simulator"
-            aria-label="Open driver mobile simulator"
-          >
-            <Smartphone size={20} />
-            <PhoneBadge />
-          </motion.button>
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{ opacity: 0, y: 40, scale: 0.94 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 40, scale: 0.94 }}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute bottom-[calc(16px+var(--navb))] left-[calc(var(--rail)+16px)] z-40 origin-bottom-left"
-          >
-            <PhoneFrame onClose={() => setPhone(false)}>
-              <DriverChat />
-            </PhoneFrame>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </>
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0, y: 40, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 40, scale: 0.94 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute z-40 origin-bottom-left"
+          style={{ left: layout.rail + GAP, bottom: layout.navBottom + GAP }}
+        >
+          <PhoneFrame onClose={() => setPhone(false)}>
+            <DriverChat />
+          </PhoneFrame>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/**
+ * Opens the driver's phone. Shown beside the lens control only while acting as the
+ * Transporter; every other role reaches it from the command bar's overflow menu.
+ */
+export function DriverPhoneButton() {
+  const open = useShipment((s) => s.phoneOpen);
+  const setPhone = useShipment((s) => s.setPhone);
+  const role = useShipment((s) => s.role);
+  if (role !== 'transporter' || open) return null;
+  return (
+    <button
+      onClick={() => setPhone(true)}
+      className="glass relative flex h-10 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold text-ink transition-colors"
+      title="Driver mobile simulator"
+      aria-label="Open the driver phone"
+    >
+      <Smartphone size={15} style={{ color: 'var(--tone-text-violet)' }} />
+      <span className="max-sm:hidden">Driver phone</span>
+      <PhoneBadge />
+    </button>
   );
 }
 

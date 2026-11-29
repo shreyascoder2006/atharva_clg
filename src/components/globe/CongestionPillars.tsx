@@ -9,6 +9,7 @@ import { portReading } from '@/lib/congestion';
 import { useShipment } from '@/store/shipment';
 import { anchor } from './anchors';
 import { facing, pxAt } from './frame';
+import { frame } from './frame';
 
 const toneHex = { crimson: PALETTE.crimson, amber: PALETTE.amber, emerald: PALETTE.emerald } as const;
 
@@ -89,7 +90,7 @@ function Pillar({ port }: { port: PortCongestion }) {
     return { position, normal, quaternion, colMat, capMat: discMaterial(), baseMat: discMaterial() };
   }, [port]);
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const g = group.current;
     if (!g) return;
     const st = useShipment.getState();
@@ -99,7 +100,7 @@ function Pillar({ port }: { port: PortCongestion }) {
     colMat.uniforms.uColor.value.set(color);
     capMat.uniforms.uColor.value.set(color);
     baseMat.uniforms.uColor.value.set(color);
-    colMat.uniforms.uTime.value = clock.elapsedTime;
+    colMat.uniforms.uTime.value = frame.animTime;
 
     // The Risk lens raises the columns to full height; Operations keeps them as a quiet cue.
     const lensK = st.lens === 'risk' ? 1 : st.lens === 'operations' ? 0.42 : 0;

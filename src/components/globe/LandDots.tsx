@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   BufferGeometry,
@@ -15,6 +15,7 @@ import {
 import dotsData from '@/data/globe-dots.json';
 import { latLonToVector3 } from '@/lib/geo';
 import { PALETTE } from '@/lib/palette';
+import { useShipment } from '@/store/shipment';
 import { frame } from './frame';
 import { getLandMasks } from './landTexture';
 
@@ -217,8 +218,8 @@ export function GlobeCore() {
     return { material: m, uniforms, patches };
   }, [gl]);
 
-  useFrame(({ clock, camera }) => {
-    uniforms.uTime.value = clock.elapsedTime;
+  useFrame(({ camera }) => {
+    uniforms.uTime.value = frame.animTime;
     uniforms.uReliefFine.value = frame.lod.reliefFine;
     uniforms.uWave.value = frame.lod.waves;
     // A patch is drawn only when the camera is low enough to need it and the patch is
@@ -318,12 +319,14 @@ export function Graticule() {
     return m;
   }, [material]);
 
-  useFrame(({ camera }) => {
+  const shown = useRef(1);
+  useFrame(({ camera }, dt) => {
     // Swap cages with distance: the 15-degree grid fades out on approach and the survey
-    // grid fades in at port scale.
+    // grid fades in at port scale. The Layers popover's Grid switch fades both.
+    shown.current += ((useShipment.getState().layers.grid ? 1 : 0) - shown.current) * (1 - Math.exp(-dt * 8));
     const d = camera.getWorldPosition(camWorld).length();
-    material.uniforms.uOpacity.value = 0.22 * Math.min(1, Math.max(0, (d - 1.25) / 0.6));
-    fineMaterial.uniforms.uOpacity.value = 0.15 * Math.min(1, Math.max(0, (1.16 - d) / 0.08));
+    material.uniforms.uOpacity.value = 0.22 * shown.current * Math.min(1, Math.max(0, (d - 1.25) / 0.6));
+    fineMaterial.uniforms.uOpacity.value = 0.15 * shown.current * Math.min(1, Math.max(0, (1.16 - d) / 0.08));
   });
 
   useEffect(
@@ -419,10 +422,12 @@ export function LandDots() {
     [dpr],
   );
 
-  useFrame(({ camera }) => {
+  const shown = useRef(1);
+  useFrame(({ camera }, dt) => {
     material.uniforms.uPixelRatio.value = dpr;
+    shown.current += ((useShipment.getState().layers.landDots ? 1 : 0) - shown.current) * (1 - Math.exp(-dt * 8));
     const d = camera.getWorldPosition(camWorld).length();
-    material.uniforms.uOpacity.value = 0.9 * Math.min(1, Math.max(0, (d - 1.1) / 0.5));
+    material.uniforms.uOpacity.value = 0.9 * shown.current * Math.min(1, Math.max(0, (d - 1.1) / 0.5));
   });
 
   useEffect(() => () => geometry.dispose(), [geometry]);

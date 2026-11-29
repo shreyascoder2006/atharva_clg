@@ -30,7 +30,7 @@ function Beam({ c, index }: { c: UlipConnector; index: number }) {
     return { curve, points: curve.getPoints(48), base };
   }, [c]);
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const st = useShipment.getState();
     const on = st.lens === 'ulip';
     const latest = st.ulipLog.find((e) => e.connector === c.id);
@@ -54,7 +54,7 @@ function Beam({ c, index }: { c: UlipConnector; index: number }) {
     }
     if (ring.current) {
       ring.current.visible = op > 0.01;
-      const p = (clock.elapsedTime * 0.6 + index * 0.25) % 1;
+      const p = (frame.animTime * 0.6 + index * 0.25) % 1;
       ring.current.scale.setScalar(px * (6 + p * 18));
       (ring.current.material as { opacity: number }).opacity = (1 - p) * 0.5 * op;
       ring.current.lookAt(camera.position);
@@ -62,7 +62,7 @@ function Beam({ c, index }: { c: UlipConnector; index: number }) {
     packets.current.forEach((m, i) => {
       if (!m) return;
       const speed = 0.22 + i * 0.07 + index * 0.02;
-      const t = (clock.elapsedTime * speed + i / 3 + index * 0.17) % 1;
+      const t = (frame.animTime * speed + i / 3 + index * 0.17) % 1;
       curve.getPoint(t, m.position);
       m.scale.setScalar(pxAt(camera, m.position) * (2.4 + flash.current * 2.2));
       m.visible = op > 0.05;
@@ -129,12 +129,12 @@ export function UlipPulse() {
   const hub = useRef<Group>(null);
   const hubRing = useRef<Mesh>(null);
 
-  useFrame(({ camera, clock }) => {
+  useFrame(({ camera }) => {
     const on = useShipment.getState().lens === 'ulip';
     if (hub.current) hub.current.visible = on;
     if (hubRing.current) {
       const px = pxAt(camera, HUB);
-      hubRing.current.scale.setScalar(px * (14 + Math.sin(clock.elapsedTime * 2) * 1.5));
+      hubRing.current.scale.setScalar(px * (14 + Math.sin(frame.animTime * 2) * 1.5));
       hubRing.current.lookAt(camera.position);
     }
     const tag = anchor('hub');

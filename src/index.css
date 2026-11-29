@@ -120,26 +120,98 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgb(15 23 42 / 0.12);
+    background: var(--hud-scroll);
     border-radius: 4px;
+  }
+}
+
+/*
+  Control Tower chrome tokens. The light values reproduce the classic look exactly, so
+  every surface that reads them (the dashboards included) is unchanged. The dark orbital
+  stage re-points them under [data-stage='dark'], which only the Control Tower sets.
+*/
+@layer base {
+  :root {
+    --hud-glass: rgb(255 255 255 / 0.8);
+    --hud-glass-strong: rgb(255 255 255 / 0.88);
+    --hud-glass-shadow: var(--shadow-glass);
+    --hud-glass-lift: var(--shadow-lift);
+    --hud-blur: blur(24px) saturate(1.5);
+    /* Rows and tiles inside a glass surface, and their hover. */
+    --hud-raised: rgb(255 255 255 / 0.72);
+    --hud-raised-hover: rgb(255 255 255 / 0.96);
+    --hud-sunken: rgb(15 23 42 / 0.045);
+    --hud-track: rgb(15 23 42 / 0.07);
+    --hud-ring: rgb(15 23 42 / 0.07);
+    --hud-thumb: #ffffff;
+    --hud-scroll: rgb(15 23 42 / 0.12);
+    /* Status text in darker steps of each hue, so 11–12px labels pass AA on the glass. */
+    --tone-text-cobalt: #1d4ed8;
+    --tone-text-emerald: #047857;
+    --tone-text-amber: #b45309;
+    --tone-text-crimson: #b91c1c;
+    --tone-text-sky: #0369a1;
+    --tone-text-violet: #6d28d9;
+    --tone-text-indigo: #4338ca;
+    --tone-text-slate: #475569;
+  }
+
+  [data-stage='dark'] {
+    color-scheme: dark;
+    --color-ink: #e8eef7;
+    --color-ink-2: #cdd6e3;
+    --color-muted: #a6b3c6;
+    --color-subtle: #8a99ae;
+    --color-hairline: rgb(255 255 255 / 0.09);
+    --hud-glass: rgb(4 9 22 / 0.58);
+    --hud-glass-strong: rgb(8 14 30 / 0.82);
+    --hud-glass-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 16px 40px -8px rgb(0 0 0 / 0.45);
+    --hud-glass-lift: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 24px 60px -12px rgb(0 0 0 / 0.65);
+    --hud-blur: blur(20px) saturate(1.3);
+    --hud-raised: rgb(255 255 255 / 0.045);
+    --hud-raised-hover: rgb(255 255 255 / 0.09);
+    --hud-sunken: rgb(0 0 0 / 0.22);
+    --hud-track: rgb(255 255 255 / 0.12);
+    --hud-ring: rgb(255 255 255 / 0.08);
+    --hud-thumb: #e8eef7;
+    --hud-scroll: rgb(255 255 255 / 0.16);
+    --tone-text-cobalt: #93c5fd;
+    --tone-text-emerald: #6ee7b7;
+    --tone-text-amber: #fcd34d;
+    --tone-text-crimson: #fca5a5;
+    --tone-text-sky: #7dd3fc;
+    --tone-text-violet: #c4b5fd;
+    --tone-text-indigo: #a5b4fc;
+    --tone-text-slate: #a6b3c6;
   }
 }
 
 @layer components {
   /* Frosted liquid glass. The inset highlight is what stops it reading as flat white. */
   .glass {
-    background: rgb(255 255 255 / 0.8);
-    -webkit-backdrop-filter: blur(24px) saturate(1.5);
-    backdrop-filter: blur(24px) saturate(1.5);
+    background: var(--hud-glass);
+    -webkit-backdrop-filter: var(--hud-blur);
+    backdrop-filter: var(--hud-blur);
     border: 1px solid var(--color-hairline);
-    box-shadow: var(--shadow-glass);
+    box-shadow: var(--hud-glass-shadow);
   }
   .glass-strong {
-    background: rgb(255 255 255 / 0.88);
+    background: var(--hud-glass-strong);
     -webkit-backdrop-filter: blur(28px) saturate(1.6);
     backdrop-filter: blur(28px) saturate(1.6);
     border: 1px solid var(--color-hairline);
-    box-shadow: var(--shadow-lift);
+    box-shadow: var(--hud-glass-lift);
+  }
+  /* A row or tile inside a glass surface. */
+  .hud-raised {
+    background: var(--hud-raised);
+    box-shadow: inset 0 0 0 1px var(--hud-ring);
+  }
+  .hud-hover:hover {
+    background: var(--hud-raised-hover);
+  }
+  .hud-sunken {
+    background: var(--hud-sunken);
   }
   .paper {
     background: #fff;
@@ -168,7 +240,7 @@
 
   .scroll-quiet {
     scrollbar-width: thin;
-    scrollbar-color: rgb(15 23 42 / 0.12) transparent;
+    scrollbar-color: var(--hud-scroll) transparent;
   }
 
   /* Telemetry pin: sits up-right of the marker, or up-left near the right edge. */

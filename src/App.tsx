@@ -1,21 +1,23 @@
 import { lazy, Suspense, useEffect, type CSSProperties } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { Minimize2 } from 'lucide-react';
 
 import { GlobeScene } from '@/components/globe/GlobeScene';
 import { globeShadow } from '@/components/globe/shadowRef';
-import { CoPilot } from '@/components/hud/CoPilot';
-import { LensDock, SidebarCard } from '@/components/hud/LensDock';
+import { CommandBar } from '@/components/hud/CommandBar';
+import { LensControl } from '@/components/hud/LensControl';
 import { Timeline } from '@/components/hud/Timeline';
 import { Toasts } from '@/components/hud/Toasts';
-import { RoleSwitcher, ShipmentCard, Toolbar } from '@/components/hud/TopBar';
 import { WorkspacePanel } from '@/components/hud/WorkspacePanel';
 import { GlobeOverlay } from '@/components/overlay/GlobeOverlay';
 import { DriverPhone } from '@/components/phone/DriverPhone';
+import { BAR_H, GAP, useHudLayout } from '@/components/shell/hudLayout';
 import { NAV_BAR_MOBILE, railOffset, useIsMobile } from '@/components/shell/layout';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { DocXrayModal } from '@/components/xray/DocXrayModal';
 import { ROLE_ORDER, ULIP } from '@/data/shipment';
 import { pathForView, VIEWS, viewFromPath, type ViewId } from '@/lib/routes';
+import { STAGE } from '@/lib/stage';
 import { useShipment } from '@/store/shipment';
 
 // The twin has its own Canvas, grid and orbit controls: load it on the first dive.
@@ -104,8 +106,15 @@ function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
-      if (el.closest('input, textarea, select, [role="slider"], [contenteditable="true"]') || e.metaKey || e.ctrlKey) return;
       const s = useShipment.getState();
+      // ⌘K / Ctrl+K opens the shipment switcher on the Control Tower, even from a field.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && s.view === 'tower') {
+        e.preventDefault();
+        if (s.focusMode) s.setFocusMode(false);
+        s.setSwitcher(!s.switcherOpen);
+        return;
+      }
+      if (el.closest('input, textarea, select, [role="slider"], [contenteditable="true"]') || e.metaKey || e.ctrlKey) return;
       // Alt/Option + 1–7 jumps between workspaces. e.code, because Option+digit types a symbol on macOS.
       const digit = /^Digit([1-7])$/.exec(e.code);
       if (e.altKey && digit) {
@@ -122,6 +131,12 @@ function useShortcuts() {
         if (s.xrayOpen) s.setXray(false);
         else if (s.twin !== 'closed') s.closeTwin();
         else if (s.phoneOpen) s.setPhone(false);
+        else if (s.focusMode) s.setFocusMode(false);
+        return;
+      }
+      // F toggles focus mode (globe only, for presenting).
+      if (e.key.toLowerCase() === 'f' && s.view === 'tower' && !s.xrayOpen && s.twin === 'closed') {
+        s.setFocusMode(!s.focusMode);
         return;
       }
       const n = Number(e.key);
@@ -151,6 +166,7 @@ export default function App() {
   usePrefetchPages();
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative h-full w-full overflow-hidden" style={{ '--rail': `${railOffset(collapsed, mobile)}px`, '--navb': mobile ? `${NAV_BAR_MOBILE}px` : '0px' } as CSSProperties}>
       {/* Control Tower. Never unmounted: hidden with CSS and its render loop paused, so
           coming back is instant, with the camera and scene exactly as they were. */}
@@ -188,16 +204,14 @@ export default function App() {
 
       <Sidebar />
 
-      {/* Toasts float above whichever workspace is showing. */}
-      <div
-        className={
-          tower
-            ? 'pointer-events-none absolute top-[72px] right-[416px] left-[calc(var(--rail)+372px)] z-40 flex justify-center max-[1099px]:right-4 max-md:top-[124px] max-md:left-[calc(var(--rail)+16px)]'
-            : 'pointer-events-none absolute right-6 bottom-[calc(24px+var(--navb))] z-40 flex justify-end max-md:right-4 max-md:left-[calc(var(--rail)+16px)]'
-        }
-      >
-        <Toasts />
-      </div>
+      {/* Toasts float above whichever workspace is showing: centred over the globe on the Control Tower. */}
+      {tower ? (
+        <TowerToasts />
+      ) : (
+        <div className="pointer-events-none absolute right-6 bottom-[calc(24px+var(--navb))] z-40 flex justify-end max-md:right-4 max-md:left-[calc(var(--rail)+16px)]">
+          <Toasts />
+        </div>
+      )}
 
       <DocXrayModal />
       {twinLoaded && (
@@ -205,6 +219,20 @@ export default function App() {
           <CargoTwinModal />
         </Suspense>
       )}
+    </div>
+    </MotionConfig>
+  );
+}
+
+function TowerToasts() {
+  const layout = useHudLayout();
+  return (
+    <div
+      data-stage={STAGE}
+      className="pointer-events-none absolute z-40 flex justify-center"
+      style={{ top: BAR_H + GAP * 2, left: layout.free.left, right: window.innerWidth - layout.free.right }}
+    >
+      <Toasts />
     </div>
   );
 }
@@ -229,66 +257,66 @@ function PageSkeleton() {
 }
 
 function ControlTower({ active }: { active: boolean }) {
-  const disruption = useShipment((s) => s.disruption);
   const twin = useShipment((s) => s.twin);
-  // An open rail takes 168px from the top bar: drop the inactive role labels.
-  const railOpen = !useShipment((s) => s.navCollapsed);
+  const selected = useShipment((s) => s.selected);
+  const focusMode = useShipment((s) => s.focusMode);
+  const switcherOpen = useShipment((s) => s.switcherOpen);
+  const setSwitcher = useShipment((s) => s.setSwitcher);
+  const layout = useHudLayout();
   return (
-    <>
+    <div data-stage={STAGE} className="absolute inset-0">
       <motion.div
         className="absolute inset-0"
-        animate={{ scale: twin === 'open' ? 1.04 : 1, filter: twin === 'open' ? 'blur(6px)' : 'blur(0px)' }}
+        animate={{ scale: twin === 'open' ? 1.04 : 1, opacity: twin === 'open' ? 0.6 : 1 }}
         transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       >
-        {/* Diffused contact shadow, behind the transparent canvas; placed per frame. */}
-        <div
-          ref={(el) => {
-            globeShadow.current = el;
-          }}
-          aria-hidden
-          className="pointer-events-none absolute top-0 left-0 rounded-[50%] opacity-0 blur-[14px] will-change-transform"
-          style={{ background: 'radial-gradient(closest-side, rgba(15,23,42,0.20), rgba(15,23,42,0.08) 55%, rgba(15,23,42,0) 100%)' }}
-        />
+        {/* Diffused contact shadow, behind the transparent canvas; placed per frame. The light stage only. */}
+        {STAGE === 'light' && (
+          <div
+            ref={(el) => {
+              globeShadow.current = el;
+            }}
+            aria-hidden
+            className="pointer-events-none absolute top-0 left-0 rounded-[50%] opacity-0 blur-[14px] will-change-transform"
+            style={{ background: 'radial-gradient(closest-side, rgba(15,23,42,0.20), rgba(15,23,42,0.08) 55%, rgba(15,23,42,0) 100%)' }}
+          />
+        )}
         <GlobeScene active={active} />
         <GlobeOverlay />
       </motion.div>
 
-      <div className="pointer-events-none absolute inset-0 z-10">
-        {/* Left column, right of the rail: shipment summary, lens dock, and the sidebar card or Co-Pilot. */}
-        <div className="absolute top-4 bottom-[calc(200px+var(--navb))] left-[calc(var(--rail)+16px)] flex flex-col gap-3 transition-[left] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] max-md:top-[68px] max-sm:bottom-[calc(132px+var(--navb))]">
-          <ShipmentCard collapsed={!!disruption} />
-          <div className="flex min-h-0 items-start gap-2">
-            <LensDock />
-            <div className="pointer-events-auto min-h-0 rounded-[22px]">
-              <AnimatePresence mode="wait" initial={false}>
-                {disruption ? (
-                  <CoPilot key="copilot" />
-                ) : (
-                  <motion.div key="lens" className="max-md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <SidebarCard />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
+      {/* The HUD: four persistent surfaces (rail, command bar, context panel, timeline) plus the lens control. */}
+      <main aria-labelledby="tower-title" className="pointer-events-none absolute inset-0 z-10">
+        <h1 id="tower-title" className="sr-only">
+          Control Tower · {selected}
+        </h1>
+        <div className="absolute z-30" style={{ top: GAP, left: layout.rail + GAP, right: GAP }}>
+          <CommandBar switcherOpen={switcherOpen} onSwitcher={setSwitcher} />
         </div>
-
-        {/* Top bar: the role switcher centres in whatever space the toolbar leaves. */}
-        <div className="absolute top-4 right-4 left-[calc(var(--rail)+372px)] flex items-start gap-3 transition-[left] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] max-md:left-[calc(var(--rail)+16px)]">
-          <div className="flex min-w-0 flex-1 justify-center">
-            <RoleSwitcher compact={railOpen} />
-          </div>
-          <Toolbar />
-        </div>
-
+        <LensControl />
         <WorkspacePanel />
+        <Timeline />
+        <AnimatePresence>{focusMode && <FocusExit key="focus" />}</AnimatePresence>
+      </main>
 
-        <div className="absolute right-[416px] bottom-[calc(16px+var(--navb))] left-[calc(var(--rail)+84px)] transition-[left] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] max-[1099px]:right-4">
-          <Timeline />
-        </div>
-      </div>
+      {!focusMode && <DriverPhone />}
+    </div>
+  );
+}
 
-      <DriverPhone />
-    </>
+/** Focus mode's way back, for pointer users; Esc does the same. */
+function FocusExit() {
+  const setFocusMode = useShipment((s) => s.setFocusMode);
+  return (
+    <motion.button
+      initial={{ opacity: 0, y: -6 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -6 }}
+      onClick={() => setFocusMode(false)}
+      className="glass pointer-events-auto absolute right-3 z-30 flex h-9 items-center gap-1.5 rounded-xl px-3 text-[12.5px] font-semibold text-ink"
+      style={{ top: BAR_H + GAP * 2 }}
+    >
+      <Minimize2 size={14} className="text-muted" /> Exit focus <kbd className="num ml-1 rounded-md px-1.5 py-px text-[11px] text-muted hud-sunken">Esc</kbd>
+    </motion.button>
   );
 }

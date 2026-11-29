@@ -1,45 +1,81 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { Box, FileText, Link2, Radio, Send, ShieldCheck, Snowflake, Sparkles, Thermometer, TriangleAlert } from 'lucide-react';
+import { Box, FileText, Link2, Radio, Send, ShieldCheck, Snowflake, Sparkles, Thermometer } from 'lucide-react';
 
 import { FLEET } from '@/data/fleet';
 import { ULIP } from '@/data/shipment';
 import type { Role, ShipmentId } from '@/data/shipment';
 import { formatDuration, formatKg, formatStamp, formatUsd } from '@/lib/format';
 import { SURAT } from '@/lib/fleet';
-import { escrowStatus, milestoneStatuses, type Schedule } from '@/lib/schedule';
-import { useScheduleFor, useShipment, type ShipmentState } from '@/store/shipment';
-import { Button } from './ui';
-import { accessHint } from './panelUtils';
-import { ActionRow, BatonCard, DocList, KpiGrid, Section, type ActionSpec, type Kpi } from './WorkspacePanel';
+import { batonAt, escrowStatus, milestoneStatuses, type Schedule } from '@/lib/schedule';
+import { usePlanFor, useScheduleFor, useShipment, type ShipmentState } from '@/store/shipment';
+import { shipmentDetails, type ActionSpec, type Kpi, type PanelModel } from './panelModel';
+import { toneText } from './tone';
 
 /**
- * Workspace for the two secondary shipments. Same building blocks as the flagship's
- * panel, with each shipment's own parties, actions, KPIs, documents and escrow.
+ * Panel model for the two secondary shipments: each shipment's own parties, actions,
+ * KPIs, documents and escrow, in the same shape as the flagship's.
  */
-export function FleetWorkspace({ id, role }: { id: Exclude<ShipmentId, 'SHP-2611-0482'>; role: Role }) {
+export function useFleetPanel(id: Exclude<ShipmentId, 'SHP-2611-0482'>, role: Role): PanelModel {
   const schedule = useScheduleFor(id);
+  const plan = usePlanFor(id);
   const st = useShipment();
   const def = FLEET[id];
   const statuses = milestoneStatuses(schedule, st.nowH, st.nowH);
   const escrow = def.escrow.find((e) => e.id === role)!;
+  const esc = escrowStatus(statuses[escrow.trigger]);
+  const baton = batonAt(schedule, st.nowH, st.nowH);
 
-  return (
-    <>
-      <BatonCard role={role} schedule={schedule} next={NEXT[id][role]} />
-      {id === 'SHP-2611-0494' ? <HoldAlert role={role} /> : <ColdChainNote />}
-      <Section title="Actions" hint="RBAC-scoped">
-        <div className="space-y-1.5">
-          {actionsFor(id, role, st).map((a) => (
-            <ActionRow key={a.id} a={a} />
-          ))}
-        </div>
-      </Section>
-      <KpiGrid role={role} items={kpisFor(id, role, schedule, st)} escrow={escrow} status={escrowStatus(statuses[escrow.trigger])} />
-      <Section title="Documents" hint={accessHint(role, def.documents)}>
-        <DocList role={role} docs={def.documents} />
-      </Section>
-    </>
-  );
+  const roleKpis = kpisFor(id, role, schedule, st);
+  const kpis: Kpi[] = [
+    ...roleKpis.slice(0, 3),
+    {
+      key: 'escrow',
+      label: `Escrow ${escrow.triggerLabel}`,
+      value: `${escrow.amount} · ${esc === 'released' ? 'Released' : esc === 'blocked' ? 'Blocked' : 'Locked'}`,
+      tone: esc === 'released' ? 'emerald' : esc === 'blocked' ? 'crimson' : undefined,
+      mono: true,
+    },
+  ];
+  const extra = roleKpis.slice(3).map((k) => ({ key: k.key, label: k.label, value: k.value, mono: k.mono }));
+
+  const held = id === 'SHP-2611-0494' && st.hold0494 === 'active';
+  const canAct = role === 'broker' || role === 'exporter';
+  return {
+    baton: { role: baton.role, task: baton.task, mine: baton.role === role },
+    next: NEXT[id][role],
+    alerts: held
+      ? [
+          {
+            id: 'hold',
+            tone: 'crimson',
+            title: 'Customs hold · RMS examination at Mundra',
+            detail: (
+              <>
+                Scanner density suggests textured yarn (5402.33) against the declared FDY (5402.47). Unanswered, the box misses the{' '}
+                <span className="num">+{SURAT.cutoffH}h</span> cutoff and rolls <span className="num">{SURAT.nextSailingShiftH}h</span>.
+              </>
+            ),
+            action: canAct
+              ? { id: 'rms-brief', label: 'Answer the RMS query with an AI brief', icon: <Sparkles size={14} />, onClick: st.resolveHold0494, primary: true }
+              : undefined,
+          },
+        ]
+      : [],
+    actions: actionsFor(id, role, st),
+    kpis,
+    details: shipmentDetails(def, schedule, plan, kpis, extra),
+    note:
+      id === 'SHP-2611-0519' ? (
+        <span className="flex items-center gap-2">
+          <Snowflake size={14} className="shrink-0" style={{ color: toneText('sky') }} />
+          <span>
+            Cold chain nominal · logger <span className="num">4.6 °C</span> in a <span className="num">2–8 °C</span> band, no excursions
+          </span>
+        </span>
+      ) : undefined,
+    docs: def.documents,
+    mismatchDocs: [],
+    xray: false,
+  };
 }
 
 const NEXT: Record<Exclude<ShipmentId, 'SHP-2611-0482'>, Record<Role, string>> = {
@@ -56,47 +92,6 @@ const NEXT: Record<Exclude<ShipmentId, 'SHP-2611-0482'>, Record<Role, string>> =
     transporter: 'Trip closed at Mundra MICT',
   },
 };
-
-function HoldAlert({ role }: { role: Role }) {
-  const hold = useShipment((s) => s.hold0494);
-  const resolve = useShipment((s) => s.resolveHold0494);
-  const canAct = role === 'broker' || role === 'exporter';
-  return (
-    <AnimatePresence initial={false}>
-      {hold === 'active' && (
-        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-          <div className="flex items-start gap-2 rounded-xl border border-crimson/20 bg-crimson/[0.05] p-2.5">
-            <TriangleAlert size={14} className="mt-0.5 shrink-0 text-crimson" />
-            <div className="min-w-0 flex-1 text-[11px] leading-snug">
-              <div className="font-semibold text-crimson">Customs hold · RMS examination at Mundra</div>
-              <div className="text-muted">
-                Scanner density suggests textured yarn (5402.33) against the declared FDY (5402.47). Unanswered, the box misses the{' '}
-                <span className="num">+{SURAT.cutoffH}h</span> cutoff and rolls <span className="num">{SURAT.nextSailingShiftH}h</span>.
-              </div>
-            </div>
-            {canAct && (
-              <Button size="sm" tone="danger" onClick={resolve}>
-                <Sparkles size={12} /> AI brief
-              </Button>
-            )}
-          </div>
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-function ColdChainNote() {
-  return (
-    <div className="flex items-center gap-2 rounded-xl border border-emerald/20 bg-emerald/[0.05] p-2.5 text-[11px]">
-      <Snowflake size={14} className="shrink-0 text-emerald" />
-      <span className="text-ink">
-        <span className="font-semibold text-emerald">Cold chain nominal</span> · logger <span className="num">4.6 °C</span> in a{' '}
-        <span className="num">2–8 °C</span> band, no excursions
-      </span>
-    </div>
-  );
-}
 
 function actionsFor(id: ShipmentId, role: Role, st: ShipmentState): ActionSpec[] {
   const toast = (title: string, body: string) => () => st.pushToast({ tone: 'cobalt', title, body });
@@ -171,28 +166,28 @@ function kpisFor(id: ShipmentId, role: Role, schedule: Schedule, st: ShipmentSta
   if (id === 'SHP-2611-0519') {
     const k: Record<Role, Kpi[]> = {
       exporter: [
-        { label: 'Invoice value', value: formatUsd(def.valueUsd), mono: true },
-        { label: 'Incoterm', value: def.incoterm },
-        { label: 'Buyer ETA', value: eta(schedule.deliveredH), mono: true },
-        { label: 'Scope 3 CO₂e', value: formatKg(schedule.co2Kg), mono: true, tone: 'amber' },
+        { key: 'value', label: 'Invoice value', value: formatUsd(def.valueUsd), mono: true },
+        { key: 'eta', label: 'Buyer ETA', value: eta(schedule.deliveredH), mono: true },
+        { key: 'co2', label: 'Scope 3 CO₂e', value: formatKg(schedule.co2Kg), mono: true },
+        { key: 'incoterm', label: 'Incoterm', value: def.incoterm },
       ],
       forwarder: [
-        { label: 'Flight', value: def.carrier },
-        { label: 'ETA Frankfurt', value: schedule.ataH > now ? formatDuration(schedule.ataH - now) : 'Landed', mono: true, tone: 'sky' },
-        { label: 'HAWB', value: def.unit.ref, mono: true },
-        { label: 'ULDs', value: def.unit.equipment },
+        { key: 'flight', label: 'Flight', value: def.carrier },
+        { key: 'ata', label: 'Lands Frankfurt in', value: schedule.ataH > now ? formatDuration(schedule.ataH - now) : 'Landed', mono: true },
+        { key: 'uld', label: 'ULDs', value: def.unit.equipment },
+        { key: 'unit', label: 'HAWB', value: def.unit.ref, mono: true },
       ],
       broker: [
-        { label: 'Shipping Bill', value: 'SB 5508371', mono: true },
-        { label: 'LEO', value: 'Granted', tone: 'emerald' },
-        { label: 'HS code', value: def.hsCode, mono: true },
-        { label: 'RMS lane', value: 'Facilitation', tone: 'emerald' },
+        { key: 'sb', label: 'Shipping Bill', value: 'SB 5508371', mono: true },
+        { key: 'leo', label: 'LEO', value: 'Granted' },
+        { key: 'rms', label: 'RMS lane', value: 'Facilitation' },
+        { key: 'hs', label: 'HS code', value: def.hsCode, mono: true },
       ],
       transporter: [
-        { label: 'Truck', value: 'KA01 AR 7719', mono: true },
-        { label: 'Gate-in', value: 'Done', tone: 'emerald' },
-        { label: 'Reefer set-point', value: '5.0 °C', mono: true },
-        { label: 'FASTag', value: `${ULIP[0].latencyMs}ms · live`, mono: true },
+        { key: 'truck', label: 'Truck', value: 'KA01 AR 7719', mono: true },
+        { key: 'gate', label: 'Gate-in', value: 'Done' },
+        { key: 'reefer', label: 'Reefer set-point', value: '5.0 °C', mono: true },
+        { key: 'fastag', label: 'FASTag', value: `${ULIP[0].latencyMs}ms · live`, mono: true },
       ],
     };
     return k[role];
@@ -201,33 +196,34 @@ function kpisFor(id: ShipmentId, role: Role, schedule: Schedule, st: ShipmentSta
   const cutoffIn = SURAT.cutoffH - now;
   const k: Record<Role, Kpi[]> = {
     exporter: [
-      { label: 'Invoice value', value: formatUsd(def.valueUsd), mono: true },
-      { label: 'Incoterm', value: def.incoterm },
-      { label: 'Buyer ETA', value: eta(schedule.deliveredH), mono: true, tone: schedule.rolled ? 'amber' : undefined },
-      { label: 'Scope 3 CO₂e', value: formatKg(schedule.co2Kg), mono: true, tone: 'emerald' },
+      { key: 'value', label: 'Invoice value', value: formatUsd(def.valueUsd), mono: true },
+      { key: 'eta', label: 'Buyer ETA', value: eta(schedule.deliveredH), mono: true, tone: schedule.rolled ? 'amber' : undefined },
+      { key: 'co2', label: 'Scope 3 CO₂e', value: formatKg(schedule.co2Kg), mono: true },
+      { key: 'incoterm', label: 'Incoterm', value: def.incoterm },
     ],
     forwarder: [
-      { label: 'Vessel', value: def.carrier },
+      { key: 'vessel', label: 'Vessel', value: def.carrier },
       {
+        key: 'cutoff',
         label: 'Cutoff in',
         value: schedule.rolled ? 'Rolls to next sailing' : formatDuration(Math.max(0, cutoffIn)),
         mono: true,
         tone: schedule.rolled ? 'crimson' : cutoffIn < 6 ? 'amber' : undefined,
       },
-      { label: 'Booking', value: 'AGL-112E-0494', mono: true },
-      { label: 'ATD Mundra', value: formatStamp(schedule.byId.atd.plannedH).slice(4, 16), mono: true },
+      { key: 'atd', label: 'ATD Mundra', value: formatStamp(schedule.byId.atd.plannedH).slice(4, 16), mono: true },
+      { key: 'booking', label: 'Booking', value: 'AGL-112E-0494', mono: true },
     ],
     broker: [
-      { label: 'Shipping Bill', value: 'SB 5512094', mono: true },
-      { label: 'RMS lane', value: held ? 'Examination' : 'Cleared', tone: held ? 'crimson' : 'emerald' },
-      { label: 'HS code', value: def.hsCode, mono: true },
-      { label: 'LEO', value: held ? 'Withheld' : 'Granted', tone: held ? 'crimson' : 'emerald' },
+      { key: 'sb', label: 'Shipping Bill', value: 'SB 5512094', mono: true },
+      { key: 'rms', label: 'RMS lane', value: held ? 'Examination' : 'Cleared', tone: held ? 'crimson' : undefined },
+      { key: 'leo', label: 'LEO', value: held ? 'Withheld' : 'Granted', tone: held ? 'crimson' : undefined },
+      { key: 'hs', label: 'HS code', value: def.hsCode, mono: true },
     ],
     transporter: [
-      { label: 'Truck', value: 'GJ05 BX 2207', mono: true },
-      { label: 'Gate-in', value: 'Done', tone: 'emerald' },
-      { label: 'e-Way Bill', value: 'Closed at gate', tone: 'emerald' },
-      { label: 'FASTag', value: `${ULIP[0].latencyMs}ms · live`, mono: true },
+      { key: 'truck', label: 'Truck', value: 'GJ05 BX 2207', mono: true },
+      { key: 'gate', label: 'Gate-in', value: 'Done' },
+      { key: 'eway', label: 'e-Way Bill', value: 'Closed at gate' },
+      { key: 'fastag', label: 'FASTag', value: `${ULIP[0].latencyMs}ms · live`, mono: true },
     ],
   };
   return k[role];

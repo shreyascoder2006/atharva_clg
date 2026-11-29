@@ -123,7 +123,7 @@ function ArcLeg({ shipmentId, leg, index, ghostBorn, onGone }: LegProps) {
     [core, halo, depth],
   );
 
-  useFrame(({ camera, clock }, dt) => {
+  useFrame(({ camera }, dt) => {
     const st = useShipment.getState();
     const track = frame.tracks[shipmentId];
     if (!track) return;
@@ -131,7 +131,7 @@ function ArcLeg({ shipmentId, leg, index, ghostBorn, onGone }: LegProps) {
     const u = uniforms;
     camera.getWorldPosition(u.uCam.value);
     u.uWorldPerPx.value = frame.worldPerPx;
-    u.uTime.value = clock.elapsedTime;
+    u.uTime.value = frame.animTime;
 
     // Selection crossfades over ~300 ms rather than snapping; hovering a route on the
     // globe lifts it part-way, as a hint that it can be clicked.
@@ -294,7 +294,7 @@ function AmbientArc({ lane, routeId, seed, booked = false }: { lane?: AmbientRou
     const u = material.uniforms;
     camera.getWorldPosition(u.uCam.value);
     u.uWorldPerPx.value = frame.worldPerPx;
-    u.uTime.value = clock.elapsedTime;
+    u.uTime.value = frame.animTime;
     const k = 1 - Math.exp(-dt * 6);
     const on = st.focus?.routeId === routeId || pick.ambient === routeId ? 1 : 0;
     lit.current += (on - lit.current) * k;

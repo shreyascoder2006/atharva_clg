@@ -234,7 +234,7 @@ export function CameraRig() {
     // Idle sway on the global zones: a slow breath, never a spin, so the corridor
     // stays framed while the scene still feels alive.
     const i = idle.current;
-    if (i.active && alt > 1.2 && performance.now() - i.since > 2500) {
+    if (i.active && !useShipment.getState().motionPaused && alt > 1.2 && performance.now() - i.since > 2500) {
       const t = (performance.now() - i.since - 2500) / 1000;
       const target = Math.sin((t / 46) * Math.PI * 2) * 0.09;
       c.rotate(target - i.sway, 0, false);

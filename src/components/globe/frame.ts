@@ -55,6 +55,8 @@ export const frame = {
   cameraDistance: 3,
   /** Camera height above the surface, in globe radii. */
   altitude: 2,
+  /** Seconds of ambient animation (comets, pulses, cranes, waves). Stands still while motion is paused. */
+  animTime: 0,
   /**
    * Radius offset for ground-hugging layers (roads, rail, vehicles on them). Routes are
    * built a few kilometres up so they read from orbit; close in, that height would
@@ -144,6 +146,7 @@ export function FrameDriver() {
   useFrame(({ camera, size }, dt) => {
     const st = useShipment.getState();
     const h = viewHourOf(st);
+    if (!st.motionPaused) frame.animTime += Math.min(dt, 0.1);
 
     const cam = camera as PerspectiveCamera;
     // With a view offset the frustum spans the virtual full height, not the canvas.

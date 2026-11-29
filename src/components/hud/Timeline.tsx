@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BadgeCheck, CircleDot, Lock, Pause, Play, ShieldX, Timer } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronUp, CircleDot, Lock, Pause, Play, ShieldX, Timer } from 'lucide-react';
+import clsx from 'clsx';
 
 import { FLEET } from '@/data/fleet';
 import { ROLES, T } from '@/data/shipment';
 import { formatOffset, formatStamp } from '@/lib/format';
-import { PALETTE, TONE_HEX } from '@/lib/palette';
-import { escrowStatus, milestoneStatuses, type MilestoneStatus } from '@/lib/schedule';
+import { PALETTE, type Tone } from '@/lib/palette';
+import { escrowStatus, milestoneStatuses, type EscrowStatus, type MilestoneStatus } from '@/lib/schedule';
 import { useSelectedSchedule, useShipment, useViewHour } from '@/store/shipment';
+import { ESCROW_H, GAP, SHEET_PEEK, TIMELINE_H, useHudLayout } from '@/components/shell/hudLayout';
+import { toneText } from './tone';
 import { RoleAvatar } from './ui';
 
 const MIN = T.scrubMin;
@@ -20,25 +23,49 @@ const STATUS_HEX: Record<MilestoneStatus, string> = {
   active: PALETTE.cobalt,
   blocked: PALETTE.crimson,
   risk: PALETTE.amber,
-  pending: '#cbd5e1',
+  pending: 'var(--color-subtle)',
 };
+
+const ESCROW_TONE: Record<EscrowStatus, Tone> = { released: 'emerald', scheduled: 'cobalt', blocked: 'crimson', locked: 'slate' };
+const ESCROW_LABEL: Record<EscrowStatus, string> = { released: 'Released', scheduled: 'Releases on forecast', blocked: 'Blocked', locked: 'Locked in escrow' };
 
 const pct = (h: number) => ((h - MIN) / (MAX - MIN)) * 100;
 
+/**
+ * The 4D timeline: one 56px strip (LIVE, play, the scrubber with milestones and escrow
+ * ticks) that expands to show the escrow pipeline. Sits below the globe, left of the panel.
+ */
 export function Timeline() {
+  const layout = useHudLayout();
+  const open = useShipment((s) => s.timelineOpen);
+  const toggle = useShipment((s) => s.toggleTimeline);
+  const focusMode = useShipment((s) => s.focusMode);
+  const expanded = open && !focusMode && !layout.phone;
+  const right = !layout.sheet && layout.panelShown ? layout.panelW + GAP * 2 : GAP;
+  const bottom = layout.navBottom + GAP + (layout.sheet && !focusMode ? SHEET_PEEK + GAP : 0);
+
   return (
-    <div className="glass pointer-events-auto w-full overflow-visible rounded-[22px] px-4 pt-3 pb-3">
-      <Scrubber />
-      <EscrowBar />
-    </div>
+    <motion.section
+      aria-label="Shipment timeline"
+      className="glass pointer-events-auto absolute z-20 flex flex-col justify-end rounded-2xl"
+      style={{ left: layout.rail + GAP, right, bottom }}
+      initial={false}
+      animate={{ height: layout.timelineH }}
+      transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+    >
+      {/* The scrubber stays anchored at the bottom; the escrow row opens above it. */}
+      <Scrubber expandable={!layout.phone && !focusMode} expanded={expanded} onToggle={toggle} />
+      <AnimatePresence initial={false}>{expanded && <EscrowBar key="escrow" />}</AnimatePresence>
+    </motion.section>
   );
 }
 
-function Scrubber() {
+function Scrubber({ expandable, expanded, onToggle }: { expandable: boolean; expanded: boolean; onToggle: () => void }) {
   const schedule = useSelectedSchedule();
   const nowH = useShipment((s) => s.nowH);
   const viewH = useShipment((s) => s.viewH);
   const scrub = useShipment((s) => s.scrub);
+  const selected = useShipment((s) => s.selected);
   const h = useViewHour();
   const track = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
@@ -88,53 +115,53 @@ function Scrubber() {
   };
 
   const visible = useMemo(
-    () => schedule.milestones.filter((m) => {
-      const t = m.actualH ?? m.plannedH;
-      return t >= MIN && t <= MAX;
-    }),
+    () =>
+      schedule.milestones.filter((m) => {
+        const t = m.actualH ?? m.plannedH;
+        return t >= MIN && t <= MAX;
+      }),
     [schedule],
   );
 
-  const ticks = [-48, -36, -24, -12, 0, 12, 24, 36, 48, 60, 72, 84, 96];
+  // Escrow payouts as currency ticks above the track, at their trigger milestone.
+  const escrowTicks = FLEET[selected].escrow
+    .map((e) => {
+      const m = schedule.byId[e.trigger];
+      const t = m ? (m.actualH ?? m.plannedH) : null;
+      return t === null || t < MIN || t > MAX ? null : { e, t, st: escrowStatus(statuses[e.trigger]) };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const ticks = [-24, 24, 48, 72];
+  const offset = live ? 'Live' : formatOffset(h - nowH);
 
   return (
-    <div>
-      <div className="mb-2 flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span className="eyebrow">4D Timeline</span>
-          <span
-            className="num rounded-md px-1.5 py-px text-[11px] font-semibold"
-            style={{
-              color: live ? PALETTE.emerald : h > nowH ? PALETTE.cobalt : PALETTE.muted,
-              background: live ? 'rgb(5 150 105 / 0.1)' : h > nowH ? 'rgb(37 99 235 / 0.08)' : 'rgb(71 85 105 / 0.08)',
-            }}
-          >
-            {live ? '● LIVE' : formatOffset(h - nowH)}
-          </span>
-          <span className="num hidden text-[11px] text-muted md:inline">{formatStamp(h)} IST</span>
-          {!live && <span className="hidden text-[10.5px] text-subtle md:inline">{h > nowH ? 'Forecast view' : 'Replay view'}</span>}
-        </div>
-        <div className="ml-auto flex items-center gap-1.5">
-          <button
-            onClick={() => setPlaying((p) => !p)}
-            aria-label={playing ? 'Pause forecast playback' : 'Play forecast'}
-            className="flex h-7 items-center gap-1 rounded-lg border border-hairline bg-white/80 px-2 text-[11px] font-semibold text-ink transition-colors hover:bg-white"
-          >
-            {playing ? <Pause size={12} /> : <Play size={12} />}
-            <span className="max-sm:hidden">{playing ? 'Pause' : 'Play forecast'}</span>
-          </button>
-          <button
-            onClick={() => {
-              setPlaying(false);
-              scrub(null);
-            }}
-            disabled={live}
-            className="h-7 rounded-lg bg-emerald px-2.5 text-[11px] font-semibold text-white shadow-[0_4px_12px_-4px_rgb(5_150_105/0.7)] transition-opacity disabled:opacity-35"
-          >
-            Go live
-          </button>
-        </div>
-      </div>
+    <div className="flex shrink-0 items-center gap-3 px-3" style={{ height: TIMELINE_H }}>
+      {/* Where the view is: LIVE, or how far from it. */}
+      <button
+        onClick={() => {
+          setPlaying(false);
+          scrub(null);
+        }}
+        disabled={live}
+        title={live ? 'Following live' : 'Back to live (L)'}
+        className="flex w-[92px] shrink-0 flex-col items-start leading-tight disabled:cursor-default max-sm:w-[64px]"
+      >
+        <span className="num flex items-center gap-1.5 text-[12.5px] font-semibold" style={{ color: toneText(live ? 'emerald' : h > nowH ? 'cobalt' : 'slate') }}>
+          <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'currentColor' }} />
+          {offset}
+        </span>
+        <span className="num text-[11px] text-muted max-sm:hidden">{live ? formatStamp(h).slice(4, 16) : 'Go live ↵'}</span>
+      </button>
+
+      <button
+        onClick={() => setPlaying((p) => !p)}
+        aria-label={playing ? 'Pause forecast playback' : 'Play forecast'}
+        title={playing ? 'Pause' : 'Play forecast'}
+        className="hud-raised hud-hover grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink transition-colors"
+      >
+        {playing ? <Pause size={13} /> : <Play size={13} />}
+      </button>
 
       <div
         ref={track}
@@ -144,7 +171,7 @@ function Scrubber() {
         aria-valuemin={MIN}
         aria-valuemax={MAX}
         aria-valuenow={Math.round(h - nowH)}
-        aria-valuetext={live ? 'Live' : formatOffset(h - nowH)}
+        aria-valuetext={live ? 'Live' : `${formatOffset(h - nowH)}, ${formatStamp(h)} IST`}
         onKeyDown={onKey}
         onPointerDown={(e) => {
           (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -155,46 +182,60 @@ function Scrubber() {
         onPointerMove={(e) => dragging && scrub(hourAt(e.clientX))}
         onPointerUp={() => setDragging(false)}
         onPointerCancel={() => setDragging(false)}
-        className="relative h-11 cursor-ew-resize touch-none select-none outline-none"
+        className="relative h-10 min-w-0 flex-1 cursor-ew-resize touch-none select-none"
       >
-        {/* Rail: replay (solid) and forecast (hatched). */}
-        <div className="absolute top-[18px] right-0 left-0 h-[6px] overflow-hidden rounded-full bg-slate-900/[0.06]">
-          <div className="absolute inset-y-0 left-0 bg-gradient-to-r from-emerald/25 to-emerald/60" style={{ width: `${pct(Math.min(h, nowH))}%` }} />
-          <div
-            className="absolute inset-y-0"
-            style={{
-              left: `${pct(nowH)}%`,
-              right: 0,
-              backgroundImage: 'repeating-linear-gradient(135deg, rgb(37 99 235 / 0.14) 0 4px, transparent 4px 8px)',
-            }}
-          />
-          {h > nowH && (
-            <div className="absolute inset-y-0 bg-cobalt/30" style={{ left: `${pct(nowH)}%`, width: `${pct(h) - pct(nowH)}%` }} />
-          )}
+        {/* Rail: replay solid, forecast lighter. */}
+        <div className="absolute top-[17px] right-0 left-0 h-[6px] overflow-hidden rounded-full bg-[var(--hud-track)]">
+          <div className="absolute inset-y-0 left-0" style={{ width: `${pct(Math.min(h, nowH))}%`, background: 'color-mix(in oklab, var(--color-emerald) 45%, transparent)' }} />
+          {h > nowH && <div className="absolute inset-y-0" style={{ left: `${pct(nowH)}%`, width: `${pct(h) - pct(nowH)}%`, background: 'color-mix(in oklab, var(--color-cobalt) 35%, transparent)' }} />}
         </div>
 
-        {/* Hour ticks. */}
+        {/* Day ticks. */}
         {ticks.map((t) => (
-          <div key={t} className="absolute top-[28px]" style={{ left: `${pct(t)}%` }}>
-            <div className="mx-auto h-1.5 w-px bg-slate-900/15" />
-            <div className={`num mt-0.5 -translate-x-1/2 text-[9px] font-medium whitespace-nowrap text-subtle ${t % 24 === 0 ? '' : 'max-sm:hidden'}`}>
-              {t === 0 ? '' : `${t > 0 ? '+' : ''}${t}h`}
-            </div>
+          <div key={t} className="num absolute top-[26px] -translate-x-1/2 text-[10.5px] text-muted max-sm:hidden" style={{ left: `${pct(t)}%` }}>
+            {t > 0 ? '+' : ''}
+            {t}h
           </div>
         ))}
 
         {/* Vessel cutoff. */}
-        {schedule.cutoffH !== null && (
-          <div className="absolute top-[11px] h-[20px] w-px" style={{ left: `${pct(schedule.cutoffH)}%`, background: PALETTE.amber }} title="Vessel cutoff">
-            <Timer size={10} className="absolute -top-3 -left-[5px]" style={{ color: PALETTE.amber }} />
+        {schedule.cutoffH !== null && schedule.cutoffH >= MIN && schedule.cutoffH <= MAX && (
+          <div className="absolute top-[12px] h-[16px] w-px" style={{ left: `${pct(schedule.cutoffH)}%`, background: PALETTE.amber }} title="Vessel cutoff">
+            <Timer size={10} className="absolute -top-3 -left-[5px]" style={{ color: toneText('amber') }} aria-hidden />
           </div>
         )}
 
+        {/* Escrow payouts: currency ticks above the track. */}
+        {escrowTicks.map(({ e, t, st }) => (
+          <div
+            key={e.id}
+            className="absolute top-[1px] z-10 -translate-x-1/2"
+            style={{ left: `${pct(t)}%` }}
+            onPointerEnter={() => setHover(`escrow:${e.id}`)}
+            onPointerLeave={() => setHover((x) => (x === `escrow:${e.id}` ? null : x))}
+          >
+            <span className="num block text-[10.5px] leading-none font-bold" style={{ color: toneText(ESCROW_TONE[st]) }} aria-hidden>
+              {e.amount.startsWith('₹') ? '₹' : '$'}
+            </span>
+            <AnimatePresence>
+              {hover === `escrow:${e.id}` && !dragging && (
+                <Tip>
+                  <div className="flex items-center gap-1.5">
+                    <RoleAvatar role={e.id} size={16} />
+                    <span className="num text-[12px] font-semibold text-ink">{e.amount}</span>
+                    <span className="text-[11.5px] text-muted">{e.triggerLabel}</span>
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] font-medium" style={{ color: toneText(ESCROW_TONE[st]) }}>
+                    {ESCROW_LABEL[st]} · to {ROLES[e.id].label.toLowerCase()}
+                  </div>
+                </Tip>
+              )}
+            </AnimatePresence>
+          </div>
+        ))}
+
         {/* LIVE marker. */}
-        <div className="absolute top-[8px]" style={{ left: `${pct(nowH)}%` }}>
-          <div className="mx-auto h-[26px] w-[2px] -translate-x-1/2 rounded-full bg-emerald" />
-          <div className="num absolute top-[27px] -translate-x-1/2 text-[9px] font-bold tracking-wider text-emerald">LIVE</div>
-        </div>
+        <div className="absolute top-[10px] h-[20px] w-[2px] -translate-x-1/2 rounded-full" style={{ left: `${pct(nowH)}%`, background: PALETTE.emerald }} aria-hidden />
 
         {/* Milestones. */}
         {visible.map((m) => {
@@ -209,27 +250,22 @@ function Scrubber() {
               onPointerLeave={() => setHover((x) => (x === m.id ? null : x))}
             >
               <motion.div
-                className="h-[11px] w-[11px] -translate-x-1/2 rotate-45 rounded-[2.5px] border-[1.5px] border-white"
-                animate={{ backgroundColor: STATUS_HEX[st], scale: st === 'active' || st === 'blocked' ? 1.18 : 1 }}
+                className="h-[11px] w-[11px] -translate-x-1/2 rotate-45 rounded-[2.5px] border-[1.5px] border-[var(--hud-thumb)]"
+                animate={{ scale: st === 'active' || st === 'blocked' ? 1.18 : 1 }}
                 transition={{ duration: 0.3 }}
-                style={{ boxShadow: st === 'blocked' ? `0 0 0 3px ${PALETTE.crimson}33` : '0 1px 3px rgb(15 23 42 / 0.2)' }}
+                style={{ background: STATUS_HEX[st], boxShadow: st === 'blocked' ? `0 0 0 3px ${PALETTE.crimson}33` : '0 1px 3px rgb(0 0 0 / 0.2)' }}
               />
               <AnimatePresence>
                 {hover === m.id && !dragging && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 4 }}
-                    className="glass-strong absolute bottom-[22px] left-0 z-30 -translate-x-1/2 rounded-xl px-2.5 py-1.5 whitespace-nowrap"
-                  >
+                  <Tip>
                     <div className="flex items-center gap-1.5">
                       <RoleAvatar role={m.meta.owner} size={16} />
-                      <span className="text-[11px] font-semibold text-ink">{m.label}</span>
+                      <span className="text-[12px] font-semibold text-ink">{m.label}</span>
                     </div>
-                    <div className="num mt-0.5 text-[10px] text-muted">
-                      {formatStamp(t)} · <span style={{ color: STATUS_HEX[st] === '#cbd5e1' ? PALETTE.muted : STATUS_HEX[st] }}>{statusLabel(st, m.blocked ?? m.atRisk)}</span>
+                    <div className="num mt-0.5 text-[11.5px] text-muted">
+                      {formatStamp(t)} · <span style={{ color: st === 'pending' ? undefined : toneText(st === 'done' || st === 'forecast' ? 'emerald' : st === 'active' ? 'cobalt' : st === 'blocked' ? 'crimson' : 'amber') }}>{statusLabel(st, m.blocked ?? m.atRisk)}</span>
                     </div>
-                  </motion.div>
+                  </Tip>
                 )}
               </AnimatePresence>
             </div>
@@ -237,18 +273,39 @@ function Scrubber() {
         })}
 
         {/* Thumb. */}
-        <motion.div
-          className="pointer-events-none absolute top-[9px] z-20"
-          animate={{ left: `${pct(h)}%` }}
-          transition={dragging ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 40 }}
-        >
+        <motion.div className="pointer-events-none absolute top-[10px] z-20" animate={{ left: `${pct(h)}%` }} transition={dragging ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 40 }}>
           <div
-            className="h-6 w-6 -translate-x-1/2 rounded-full border-[3px] bg-white shadow-[0_4px_14px_rgb(15_23_42/0.22)]"
-            style={{ borderColor: live ? PALETTE.emerald : h > nowH ? PALETTE.cobalt : PALETTE.muted }}
+            className="h-5 w-5 -translate-x-1/2 rounded-full border-[3px] bg-[var(--hud-thumb)] shadow-[0_3px_10px_rgb(0_0_0/0.25)]"
+            style={{ borderColor: live ? PALETTE.emerald : h > nowH ? PALETTE.cobalt : 'var(--color-muted)' }}
           />
         </motion.div>
       </div>
+
+      {expandable && (
+        <button
+          onClick={onToggle}
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Hide milestone escrow' : 'Show milestone escrow'}
+          title={expanded ? 'Hide escrow' : 'Milestone escrow'}
+          className="hud-hover grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:text-ink"
+        >
+          {expanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+        </button>
+      )}
     </div>
+  );
+}
+
+function Tip({ children }: { children: React.ReactNode }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: 4 }}
+      className="glass-strong pointer-events-none absolute bottom-[calc(100%+8px)] left-0 z-50 -translate-x-1/2 rounded-xl px-2.5 py-1.5 whitespace-nowrap"
+    >
+      {children}
+    </motion.div>
   );
 }
 
@@ -268,54 +325,35 @@ function EscrowBar() {
   const released = escrow.filter((e) => escrowStatus(statuses[e.trigger]) === 'released').length;
 
   return (
-    <div className="hairline mt-2.5 border-t pt-2.5 max-sm:hidden">
-      <div className="mb-1.5 flex items-center justify-between">
-        <span className="eyebrow">Milestone escrow</span>
-        <span className="num text-[10px] text-subtle">
-          {released}/{escrow.length} released · smart-contract triggers on milestone proof
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="hairline order-first shrink-0 border-b px-3 pt-2.5" style={{ height: ESCROW_H }}>
+      <div className="mb-1.5 flex items-baseline justify-between">
+        <h2 className="text-[12.5px] font-semibold text-ink">Milestone escrow</h2>
+        <span className="num text-[11.5px] text-muted">
+          {released} of {escrow.length} released · each payout releases on its milestone proof
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-4">
+      <ul className="grid grid-cols-4 gap-1.5">
         {escrow.map((e) => {
           const st = escrowStatus(statuses[e.trigger]);
-          const tone = st === 'released' ? 'emerald' : st === 'scheduled' ? 'cobalt' : st === 'blocked' ? 'crimson' : 'slate';
-          const hex = TONE_HEX[tone];
+          const tone = ESCROW_TONE[st];
           return (
-            <motion.div
-              key={e.id}
-              layout
-              className="flex items-center gap-2 rounded-xl px-2 py-1.5"
-              animate={{
-                backgroundColor: st === 'released' ? 'rgba(5,150,105,0.08)' : 'rgba(255,255,255,0.7)',
-              }}
-              style={{ boxShadow: `inset 0 0 0 1px ${st === 'released' ? 'rgba(5,150,105,0.25)' : 'rgba(15,23,42,0.06)'}` }}
-            >
+            <li key={e.id} className={clsx('hud-raised flex items-center gap-2 rounded-xl px-2 py-1.5')}>
               <RoleAvatar role={e.id} size={22} />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="flex items-baseline gap-1">
-                  <span className="num text-[11.5px] font-semibold text-ink">{e.amount}</span>
-                  <span className="truncate text-[9.5px] text-subtle">{e.triggerLabel}</span>
+                  <span className="num text-[12.5px] font-semibold text-ink">{e.amount}</span>
+                  <span className="truncate text-[11px] text-muted">{e.triggerLabel}</span>
                 </div>
-                <div className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: hex }}>
-                  {st === 'released' ? <BadgeCheck size={10} /> : st === 'blocked' ? <ShieldX size={10} /> : st === 'scheduled' ? <CircleDot size={10} /> : <Lock size={9} />}
-                  <AnimatePresence mode="wait" initial={false}>
-                    <motion.span
-                      key={st}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      {st === 'released' ? 'Released' : st === 'scheduled' ? 'Releases on forecast' : st === 'blocked' ? 'Blocked' : 'Locked in Escrow'}
-                    </motion.span>
-                  </AnimatePresence>
+                <div className="flex items-center gap-1 text-[11.5px] font-medium" style={{ color: toneText(tone) }}>
+                  {st === 'released' ? <BadgeCheck size={11} /> : st === 'blocked' ? <ShieldX size={11} /> : st === 'scheduled' ? <CircleDot size={11} /> : <Lock size={10} />}
+                  <span className="truncate">{ESCROW_LABEL[st]}</span>
                 </div>
               </div>
               <span className="sr-only">{ROLES[e.id].label}</span>
-            </motion.div>
+            </li>
           );
         })}
-      </div>
-    </div>
+      </ul>
+    </motion.div>
   );
 }

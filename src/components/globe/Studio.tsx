@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { CameraControlsImpl } from '@react-three/drei';
 import { DirectionalLight, Object3D, PerspectiveCamera, Vector3 } from 'three';
 
-import { railOffset } from '@/components/shell/layout';
+import { hudLayout } from '@/components/shell/hudLayout';
 import { useShipment } from '@/store/shipment';
 
 const KEY_DIR = new Vector3(-0.62, 0.72, 0.88).normalize();
@@ -97,19 +97,16 @@ export function ViewOffset() {
   const size = useThree((s) => s.size);
   const panelOpen = useShipment((s) => s.panelOpen);
   const navCollapsed = useShipment((s) => s.navCollapsed);
+  const timelineOpen = useShipment((s) => s.timelineOpen);
+  const focusMode = useShipment((s) => s.focusMode);
   const current = useRef({ x: 0, y: 0 });
 
+  // The same layout the HUD is drawn from (shell/hudLayout), so the globe centres in
+  // exactly the space the command bar, panel, lens control and timeline leave free.
   const target = useMemo(() => {
-    const wide = size.width >= 1100;
-    const right = wide && panelOpen ? 404 : 0;
-    // The navigation rail, plus the left HUD column (shipment card, lens dock and
-    // card, ~372px) on wide screens.
-    const rail = railOffset(navCollapsed, size.width < 768);
-    const left = rail + (wide ? 340 : 0);
-    const top = 70;
-    const bottom = size.width >= 760 ? 200 : 120;
-    return { x: (right - left) / 2, y: (bottom - top) / 2 };
-  }, [size.width, panelOpen, navCollapsed]);
+    const { insets } = hudLayout({ width: size.width, height: size.height, navCollapsed, panelOpen, timelineOpen, focusMode });
+    return { x: (insets.right - insets.left) / 2, y: (insets.bottom - insets.top) / 2 };
+  }, [size.width, size.height, panelOpen, navCollapsed, timelineOpen, focusMode]);
 
   useFrame((_, dt) => {
     const c = current.current;
