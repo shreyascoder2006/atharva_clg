@@ -2,11 +2,13 @@ import { useEffect } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Vector3, type Camera } from 'three';
 
-import { SHIPMENT_IDS, type ShipmentId } from '@/data/shipment';
+import { AMBIENT_ROUTES } from '@/data/fleet';
+import { WATCHLIST } from '@/data/portfolio';
+import { SHIPMENT_IDS, type RouteId, type ShipmentId } from '@/data/shipment';
 import { BASE_ALT, getRoute } from '@/lib/route';
 import { useShipment } from '@/store/shipment';
 import { frame } from './frame';
-import { pick } from './pickState';
+import { corridorTip, pick, setAmbientHover } from './pickState';
 
 /**
  * Click a shipment's route on the globe to select it; click the selected shipment's
@@ -20,6 +22,11 @@ import { pick } from './pickState';
 
 const ROUTE_HIT_PX = 11;
 const VEHICLE_HIT_PX = 20;
+/** Ambient corridors are hairlines: a slightly tighter target, tested only when nothing live is hit. */
+const AMBIENT_HIT_PX = 9;
+
+/** The watch-list shipment riding each ambient corridor, if any: clicking the lane tracks it. */
+const WATCH_ON_ROUTE = new Map<string, string>(WATCHLIST.map((w) => [w.routeId, w.id]));
 
 const a = new Vector3();
 const b = new Vector3();
@@ -99,6 +106,48 @@ function hitTest(mx: number, my: number, camera: Camera, w: number, h: number): 
   return best;
 }
 
+/** The nearest visible ambient corridor under the pointer. */
+function ambientHitTest(mx: number, my: number, camera: Camera, w: number, h: number): RouteId | null {
+  const st = useShipment.getState();
+  if (!st.showNetwork) return null;
+  camera.updateMatrixWorld();
+  camera.getWorldPosition(cam);
+  const s1 = { x: 0, y: 0 };
+  const s2 = { x: 0, y: 0 };
+  let best: RouteId | null = null;
+  let bestD = AMBIENT_HIT_PX;
+  for (const r of AMBIENT_ROUTES) {
+    if (!st.networkModes[r.mode]) continue;
+    const pts = getRoute(r.routeId).points;
+    const step = Math.max(1, Math.floor(pts.length / 160));
+    let prevOk = false;
+    for (let i = 0; i < pts.length; i += step) {
+      const ok = !occluded(pts[i]) && toScreen(pts[i], camera, w, h, s2);
+      if (ok && prevOk) {
+        const d = segDist(mx, my, s1.x, s1.y, s2.x, s2.y);
+        if (d < bestD) {
+          bestD = d;
+          best = r.routeId;
+        }
+      }
+      s1.x = s2.x;
+      s1.y = s2.y;
+      prevOk = ok;
+    }
+  }
+  return best;
+}
+
+function placeTip(x: number, y: number, w: number) {
+  pick.x = x;
+  pick.y = y;
+  const el = corridorTip.el;
+  if (!el) return;
+  // Right of the pointer, or left of it near the right edge.
+  const left = x > w - 300;
+  el.style.transform = `translate(${left ? x - 14 : x + 14}px, ${y + 14}px) translateX(${left ? '-100%' : '0'})`;
+}
+
 export function RoutePicker() {
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
@@ -125,8 +174,14 @@ export function RoutePicker() {
       if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || performance.now() - d.t > 600) return;
       const p = local(e);
       const hit = hitTest(p.x, p.y, camera, p.w, p.h);
-      if (!hit) return;
       const st = useShipment.getState();
+      if (!hit) {
+        // An ambient corridor tracks the watch-list shipment riding it; otherwise it only informs.
+        const lane = ambientHitTest(p.x, p.y, camera, p.w, p.h);
+        const watch = lane && WATCH_ON_ROUTE.get(lane);
+        if (watch) st.trackShipment(watch);
+        return;
+      }
       if (hit.id !== st.selected) st.selectShipment(hit.id);
       else if (hit.vehicle) st.startDive();
     };
@@ -137,7 +192,11 @@ export function RoutePicker() {
       const p = local(last);
       const hit = hitTest(p.x, p.y, camera, p.w, p.h);
       pick.hovered = hit?.id ?? null;
-      el.style.cursor = hit ? 'pointer' : '';
+      const lane = hit ? null : ambientHitTest(p.x, p.y, camera, p.w, p.h);
+      // Position first, so the card never shows for a frame at its previous spot.
+      if (lane) placeTip(p.x, p.y, p.w);
+      setAmbientHover(lane);
+      el.style.cursor = hit || (lane && WATCH_ON_ROUTE.has(lane)) ? 'pointer' : '';
     };
     const onMove = (e: PointerEvent) => {
       last = e;
@@ -145,6 +204,7 @@ export function RoutePicker() {
     };
     const onLeave = () => {
       pick.hovered = null;
+      setAmbientHover(null);
       el.style.cursor = '';
     };
 
@@ -164,6 +224,21 @@ export function RoutePicker() {
         camera.getWorldPosition(cam);
         for (let k = 0; k < 40; k++) {
           const i = Math.floor(pts.length * Math.min(0.98, Math.max(0.02, at + (k % 2 ? 1 : -1) * k * 0.01)));
+          if (occluded(pts[i])) continue;
+          const out = { x: 0, y: 0 };
+          if (toScreen(pts[i], camera, r.width, r.height, out) && out.x > 0 && out.y > 0 && out.x < r.width && out.y < r.height)
+            return { x: out.x + r.left, y: out.y + r.top };
+        }
+        return null;
+      };
+      // Dev-only: a visible on-screen point of an ambient corridor, for hover checks.
+      (window as unknown as { __ambientPoint: unknown }).__ambientPoint = (id: RouteId, at = 0.5) => {
+        const pts = getRoute(id).points;
+        const r = el.getBoundingClientRect();
+        camera.updateMatrixWorld();
+        camera.getWorldPosition(cam);
+        for (let k = 0; k < 60; k++) {
+          const i = Math.floor(pts.length * Math.min(0.98, Math.max(0.02, at + (k % 2 ? 1 : -1) * k * 0.008)));
           if (occluded(pts[i])) continue;
           const out = { x: 0, y: 0 };
           if (toScreen(pts[i], camera, r.width, r.height, out) && out.x > 0 && out.y > 0 && out.x < r.width && out.y < r.height)

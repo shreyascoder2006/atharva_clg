@@ -23,6 +23,7 @@ import {
   type Mode,
   type PlaceId,
   type Role,
+  type RouteId,
   type ShipmentId,
 } from './shipment';
 
@@ -234,10 +235,33 @@ function doc(
 
 export const MODE_LABEL: Record<Mode, string> = { road: 'Road', rail: 'Rail', sea: 'Sea', air: 'Air' };
 
+export interface AmbientRoute {
+  routeId: RouteId;
+  label: string;
+  /** Long-haul mode: colours the lane and sets its comet speed. */
+  mode: 'sea' | 'air' | 'rail';
+  /** One line on what moves on the lane, for the hover tooltip. */
+  cargo: string;
+  /** UN/LOCODEs or IATA codes, origin to destination. */
+  codes: string;
+}
+
 /** Ambient corridors: other trade on the network, drawn quietly behind the shipments. */
-export const AMBIENT_ROUTES = [
-  { routeId: 'ambShanghaiJnpt', label: 'Shanghai → Singapore → JNPT' },
-  { routeId: 'ambChennaiFelixstowe', label: 'Chennai → Colombo → Felixstowe' },
-  { routeId: 'ambRotterdamNewark', label: 'Rotterdam → New York / Newark' },
-  { routeId: 'ambJebelAliMombasa', label: 'Jebel Ali → Mombasa' },
-] as const;
+export const AMBIENT_ROUTES: readonly AmbientRoute[] = [
+  { routeId: 'ambShanghaiJnpt', label: 'Shanghai → Singapore → JNPT', mode: 'sea', cargo: 'Chinese machinery and electronics into India’s busiest container port', codes: 'CNSHA → SGSIN → INNSA' },
+  { routeId: 'ambChennaiFelixstowe', label: 'Chennai → Colombo → Felixstowe', mode: 'sea', cargo: 'South Indian auto parts to the UK through the Colombo hub', codes: 'INMAA → LKCMB → GBFXT' },
+  { routeId: 'ambRotterdamNewark', label: 'Rotterdam → New York / Newark', mode: 'sea', cargo: 'Europe’s largest port to the US East Coast', codes: 'NLRTM → USEWR' },
+  { routeId: 'ambJebelAliMombasa', label: 'Jebel Ali → Mombasa', mode: 'sea', cargo: 'Gulf re-exports into East Africa', codes: 'AEJEA → KEMBA' },
+  { routeId: 'ambShanghaiLongBeach', label: 'Shanghai (Yangshan) → Long Beach', mode: 'sea', cargo: 'The world’s busiest transpacific container lane', codes: 'CNSHA → USLGB' },
+  { routeId: 'ambChancayShanghai', label: 'Chancay → Shanghai', mode: 'sea', cargo: 'Peru’s new COSCO-run deep-water port; copper and fruit to China', codes: 'PECHY → CNSHA' },
+  { routeId: 'ambMundraSantos', label: 'Mundra → Cape of Good Hope → Santos', mode: 'sea', cargo: 'India to Mercosur: auto parts, pharma, chemicals', codes: 'INMUN → BRSSZ' },
+  { routeId: 'ambNewcastleKrishnapatnam', label: 'Newcastle → Bass Strait → Cape Leeuwin → Krishnapatnam', mode: 'sea', cargo: 'Thermal coal for Indian power plants', codes: 'AUNTL → INKRI' },
+  { routeId: 'ambSanAntonioPhiladelphia', label: 'San Antonio → Panama Canal → Mona Passage → Philadelphia', mode: 'sea', cargo: 'Chilean reefer fruit to the US East Coast', codes: 'CLSAI → USPHL' },
+  { routeId: 'ambAirHydOrd', label: "Hyderabad → Chicago O'Hare", mode: 'air', cargo: 'Indian pharma; polar great circle, tops out near 79°N', codes: 'HYD → ORD' },
+  { routeId: 'ambAirNboAms', label: 'Nairobi → Amsterdam', mode: 'air', cargo: 'Kenyan cut flowers to the Aalsmeer auction', codes: 'NBO → AMS' },
+  { routeId: 'ambAirBogMia', label: 'Bogotá → Miami', mode: 'air', cargo: 'Colombian flowers into the main US import gateway', codes: 'BOG → MIA' },
+  { routeId: 'ambAirBomLos', label: 'Mumbai → Lagos', mode: 'air', cargo: 'Indian generics into West Africa', codes: 'BOM → LOS' },
+  { routeId: 'ambRailChongqingDuisburg', label: 'Chongqing → Alashankou → Moscow → Brest → Duisburg', mode: 'rail', cargo: 'China–Europe Railway Express, ending at duisport, the hero shipment’s own hub', codes: 'CNCKG → DEDUI' },
+];
+
+export const AMBIENT_BY_ROUTE = Object.fromEntries(AMBIENT_ROUTES.map((r) => [r.routeId, r])) as Record<string, AmbientRoute>;

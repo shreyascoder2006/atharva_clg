@@ -1,14 +1,19 @@
-import { Box, ChevronRight, Navigation } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { Box, ChevronRight, Navigation, Plane, Ship, TrainFront } from 'lucide-react';
 
 import { useAnchorRef } from '@/components/globe/anchors';
+import { corridorTip, pick, subscribeAmbientHover } from '@/components/globe/pickState';
 import { usePlaceSpecs, type LabelSpec } from '@/components/globe/placeSpecs';
 import { DIORAMAS, type DioramaLabel } from '@/components/globe/dioramaData';
 import { CountUp, RoleAvatar } from '@/components/hud/ui';
-import { FLEET } from '@/data/fleet';
+import { AMBIENT_BY_ROUTE, FLEET } from '@/data/fleet';
+import { WATCHLIST } from '@/data/portfolio';
 import { PORTS, ROLES, ULIP, type PortCongestion, type UlipConnector } from '@/data/shipment';
 import { formatDuration, formatLatLonShort, formatStamp } from '@/lib/format';
 import { portReading } from '@/lib/congestion';
-import { PALETTE } from '@/lib/palette';
+import { AMBIENT_FULL, PALETTE } from '@/lib/palette';
+import { getRoute } from '@/lib/route';
+import { STAGE } from '@/lib/stage';
 import { batonAt, cargoAt } from '@/lib/schedule';
 import { useSelectedSchedule, useShipment, useViewHour } from '@/store/shipment';
 
@@ -32,6 +37,44 @@ export function GlobeOverlay() {
       <HubTag />
       {DIORAMAS.flatMap((d) => d.labels.map((l, i) => <DioramaTag key={`${d.id}:${i}`} id={`dio:${d.id}:${i}`} label={l} />))}
       <TelemetryPin />
+      <CorridorTooltip />
+    </div>
+  );
+}
+
+const MODE_ICON = { sea: Ship, air: Plane, rail: TrainFront } as const;
+const MODE_NAME = { sea: 'Sea', air: 'Air', rail: 'Rail' } as const;
+
+/**
+ * Hover card for an ambient corridor: lane, mode, what moves on it and its codes.
+ * RoutePicker writes its position straight to the element; React only swaps the content.
+ */
+function CorridorTooltip() {
+  const id = useSyncExternalStore(subscribeAmbientHover, () => pick.ambient);
+  const lane = id ? AMBIENT_BY_ROUTE[id] : null;
+  const watch = id ? WATCHLIST.find((w) => w.routeId === id) : undefined;
+  const Icon = lane ? MODE_ICON[lane.mode] : Ship;
+  return (
+    <div
+      ref={(el) => {
+        corridorTip.el = el;
+      }}
+      role="tooltip"
+      className="absolute top-0 left-0 transition-opacity duration-150"
+      style={{ opacity: lane ? 1 : 0 }}
+    >
+      {lane && (
+        <div className="glass-strong w-[264px] rounded-xl px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: AMBIENT_FULL[STAGE][lane.mode] }}>
+            <Icon size={12} aria-hidden />
+            {MODE_NAME[lane.mode]} · {Math.round(getRoute(lane.routeId).km).toLocaleString('en-US')} km
+          </div>
+          <div className="mt-0.5 text-[12.5px] leading-snug font-semibold text-ink">{lane.label}</div>
+          <p className="mt-1 text-[11.5px] leading-snug text-muted">{lane.cargo}</p>
+          <div className="num mt-1.5 text-[11px] text-subtle">{lane.codes}</div>
+          {watch && <div className="mt-1.5 text-[11px] font-medium text-cobalt">Click to track {watch.id}</div>}
+        </div>
+      )}
     </div>
   );
 }

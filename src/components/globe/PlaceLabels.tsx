@@ -2,11 +2,13 @@ import { useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Vector3 } from 'three';
 
+import { AMBIENT_BY_ROUTE } from '@/data/fleet';
 import { PORTS } from '@/data/shipment';
 import { latLonToVector3 } from '@/lib/geo';
 import { useShipment } from '@/store/shipment';
 import { anchor } from './anchors';
 import { facing } from './frame';
+import { pick } from './pickState';
 import { usePlaceSpecs } from './placeSpecs';
 
 const cam = new Vector3();
@@ -29,8 +31,14 @@ export function PlaceLabels() {
       a.position.copy(position);
       const [lo, hi] = spec.range;
       // Fade across the range boundary rather than popping.
-      const edge = Math.min(1, Math.max(0, Math.min((d - lo) / 0.06, (hi - d) / 0.06)));
-      const yield_ = (riskLens && spec.range[0] > 0 && PORT_IDS.has(spec.place.id)) || (spec.ambient && !st.showNetwork) ? 0 : 1;
+      let edge = Math.min(1, Math.max(0, Math.min((d - lo) / 0.06, (hi - d) / 0.06)));
+      let networkOff = false;
+      if (spec.corridors) {
+        const on = spec.corridors.filter((r) => st.showNetwork && st.networkModes[AMBIENT_BY_ROUTE[r]?.mode ?? 'sea']);
+        networkOff = on.length === 0;
+        if (on.some((r) => r === pick.ambient || r === st.focus?.routeId)) edge = 1;
+      }
+      const yield_ = (riskLens && spec.range[0] > 0 && PORT_IDS.has(spec.place.id)) || (spec.ambient && (!st.showNetwork || networkOff)) ? 0 : 1;
       a.opacity = yield_ * edge * Math.max(0, Math.min(1, (facing(camera, position) - 0.08) / 0.2));
     }
   });

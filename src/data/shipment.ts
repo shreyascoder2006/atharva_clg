@@ -126,6 +126,25 @@ export const PLACES = P({
   felixstowe: { name: 'Felixstowe', code: 'GBFXT', at: [51.955, 1.335] },
   newark: { name: 'New York · Newark', code: 'USEWR', at: [40.684, -74.145] },
   mombasa: { name: 'Mombasa', code: 'KEMBA', at: [-4.065, 39.665] },
+
+  // Ten more ambient corridors (redesign Part 3): the Pacific, the Americas, Australia,
+  // Africa and the Arctic. Coordinates, UN/LOCODEs and IATA codes are real.
+  longBeach: { name: 'Long Beach', code: 'USLGB', at: [33.754, -118.216] },
+  chancay: { name: 'Chancay', code: 'PECHY', at: [-11.584, -77.274] },
+  santos: { name: 'Santos', code: 'BRSSZ', at: [-23.98, -46.3] },
+  newcastleAu: { name: 'Newcastle', sub: 'NSW', code: 'AUNTL', at: [-32.92, 151.8] },
+  krishnapatnam: { name: 'Krishnapatnam', code: 'INKRI', at: [14.25, 80.13] },
+  sanAntonio: { name: 'San Antonio', sub: 'Chile', code: 'CLSAI', at: [-33.59, -71.65] },
+  philadelphia: { name: 'Philadelphia', code: 'USPHL', at: [39.905, -75.14] },
+  panama: { name: 'Panama Canal', sub: 'Chokepoint', at: [9.12, -79.75] },
+  hyd: { name: 'Hyderabad', code: 'HYD', at: [17.2403, 78.4294] },
+  ord: { name: "Chicago O'Hare", code: 'ORD', at: [41.9786, -87.9048] },
+  nbo: { name: 'Nairobi JKIA', code: 'NBO', at: [-1.3192, 36.9278] },
+  bog: { name: 'Bogotá El Dorado', code: 'BOG', at: [4.7016, -74.1469] },
+  mia: { name: 'Miami', code: 'MIA', at: [25.7959, -80.287] },
+  bom: { name: 'Mumbai CSMIA', code: 'BOM', at: [19.0896, 72.8656] },
+  los: { name: 'Lagos', code: 'LOS', at: [6.5774, 3.3212] },
+  chongqing: { name: 'Chongqing', sub: 'Tuanjiecun rail port', code: 'CNCKG', at: [29.62, 106.39] },
 });
 
 export type PlaceId = keyof typeof PLACES;
@@ -153,6 +172,8 @@ export interface RouteDef {
   windiness: number;
   /** Multiplier on the hop lift. Ambient corridors sit lower than the primary arcs. */
   liftScale?: number;
+  /** Sample spacing override, km. Long rail lines would otherwise take thousands of samples. */
+  stepKm?: number;
 }
 
 const roadPrefix: LatLon[] = [
@@ -531,6 +552,55 @@ export const ROUTES = {
       [-1.8, 43.6],
       PLACES.mombasa.at,
     ],
+  },
+
+  // Validated against Natural Earth 50m land at 10 km steps (src/data/ambient.test.ts).
+  // Don't move a waypoint without re-running that test.
+  ambShanghaiLongBeach: {
+    id: 'ambShanghaiLongBeach', mode: 'sea', label: 'Shanghai → Long Beach', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 12],
+    waypoints: [PLACES.shanghai.at, [30.9, 125.5], [29.8, 131.2], [33.2, 141.5], [40.0, 155.0], [44.5, 170.0],
+      [45.8, -179.0], [44.8, -162.0], [41.5, -145.0], [37.0, -130.0], [33.6, -119.4], [33.62, -118.3], PLACES.longBeach.at],
+  },
+  ambChancayShanghai: {
+    id: 'ambChancayShanghai', mode: 'sea', label: 'Chancay → Shanghai', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 9],
+    waypoints: [PLACES.chancay.at, [-11.0, -80.0], [-6.0, -105.0], [2.0, -135.0], [12.0, -162.0], [21.0, 175.0],
+      [27.0, 152.0], [29.8, 131.2], [30.9, 125.5], PLACES.shanghai.at],
+  },
+  ambMundraSantos: {
+    id: 'ambMundraSantos', mode: 'sea', label: 'Mundra → Cape of Good Hope → Santos', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 8, 14], // 8 = off Cape Agulhas
+    waypoints: [PLACES.mundra.at, [22.55, 69.0], [22.6, 67.5], [12.0, 63.0], [0.0, 58.0], [-15.0, 54.0], [-26.5, 48.5],
+      [-33.5, 32.0], [-36.0, 20.0], [-34.6, 10.0], [-30.5, -10.0], [-26.5, -30.0], [-24.6, -42.0], [-24.1, -46.2], PLACES.santos.at],
+  },
+  ambNewcastleKrishnapatnam: {
+    id: 'ambNewcastleKrishnapatnam', mode: 'sea', label: 'Newcastle → Krishnapatnam', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 4, 10, 15], // 4 = Bass Strait, 10 = Cape Leeuwin
+    waypoints: [PLACES.newcastleAu.at, [-33.6, 152.4], [-37.8, 150.4], [-39.3, 147.6], [-39.5, 145.2], [-39.25, 143.6],
+      [-38.7, 140.5], [-37.0, 138.5], [-36.0, 132.0], [-35.5, 118.5], [-35.2, 115.0], [-28.0, 108.0], [-15.0, 97.0],
+      [0.0, 88.5], [10.0, 82.5], PLACES.krishnapatnam.at],
+  },
+  ambSanAntonioPhiladelphia: {
+    id: 'ambSanAntonioPhiladelphia', mode: 'sea', label: 'San Antonio → Panama Canal → Philadelphia', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 9, 13, 17, 27], // 9 = Balboa, 13 = Colón, 17 = Mona Passage
+    waypoints: [PLACES.sanAntonio.at, [-30.0, -72.6], [-17.0, -73.5], [-14.5, -77.0], [-11.5, -79.0], [-5.5, -82.0],
+      [1.0, -81.0], [6.5, -79.8], [8.3, -79.3], [8.88, -79.52], [9.0, -79.58], [9.1, -79.68], [9.15, -79.85], [9.36, -79.91],
+      [9.6, -79.95], [11.5, -77.0], [17.0, -68.6], [18.3, -68.15], [21.0, -68.5], [30.0, -72.5], [36.0, -74.5],
+      [38.75, -74.85], [39.35, -75.45], [39.58, -75.56], [39.72, -75.5], [39.82, -75.4], [39.88, -75.22], PLACES.philadelphia.at],
+  },
+  ambAirHydOrd: { id: 'ambAirHydOrd', mode: 'air', label: "Hyderabad → Chicago O'Hare", windiness: 1, liftScale: 0.55, waypoints: [PLACES.hyd.at, PLACES.ord.at] },
+  ambAirNboAms: { id: 'ambAirNboAms', mode: 'air', label: 'Nairobi → Amsterdam', windiness: 1, liftScale: 0.55, waypoints: [PLACES.nbo.at, PLACES.schiphol.at] },
+  ambAirBogMia: { id: 'ambAirBogMia', mode: 'air', label: 'Bogotá → Miami', windiness: 1, liftScale: 0.55, waypoints: [PLACES.bog.at, PLACES.mia.at] },
+  ambAirBomLos: { id: 'ambAirBomLos', mode: 'air', label: 'Mumbai → Lagos', windiness: 1, liftScale: 0.55, waypoints: [PLACES.bom.at, PLACES.los.at] },
+  ambRailChongqingDuisburg: {
+    id: 'ambRailChongqingDuisburg', mode: 'rail', label: 'Chongqing → Duisburg · China–Europe Railway Express',
+    windiness: 1.26, stepKm: 20,
+    // Xi'an, Lanzhou, Ürümqi, Alashankou, Aktogay, Karaganda, Astana, Petropavl, Yekaterinburg, Kazan,
+    // Moscow, Smolensk, Minsk, Brest, Warsaw, Poznań, Berlin, Hannover
+    waypoints: [PLACES.chongqing.at, [34.34, 108.94], [36.06, 103.83], [43.83, 87.62], [45.17, 82.57], [46.95, 79.66],
+      [49.8, 73.1], [51.17, 71.43], [54.87, 69.15], [56.84, 60.6], [55.79, 49.12], [55.75, 37.62], [54.78, 32.05],
+      [53.9, 27.56], [52.09, 23.69], [52.23, 21.01], [52.41, 16.93], [52.52, 13.4], [52.37, 9.73], PLACES.duisburg.at],
   },
 } satisfies Record<string, RouteDef>;
 

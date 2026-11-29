@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { CatmullRomCurve3, Color, Mesh, TubeGeometry } from 'three';
 
-import { AMBIENT_ROUTES } from '@/data/fleet';
+import { AMBIENT_ROUTES, type AmbientRoute } from '@/data/fleet';
 import { LANE_BY_ID } from '@/data/lanes';
 import { FLAGSHIP, SHIPMENT_IDS, type RouteId, type ShipmentId } from '@/data/shipment';
-import { MODE_HEX, PALETTE } from '@/lib/palette';
+import { AMBIENT_FULL, AMBIENT_TINT, MODE_HEX, PALETTE } from '@/lib/palette';
+import { STAGE } from '@/lib/stage';
 import { arcAt, BASE_ALT, getRoute } from '@/lib/route';
 import { carbonIntensity, cargoAt, type LegSchedule } from '@/lib/schedule';
 import { useScheduleFor, useShipment, viewHourOf, type Lens } from '@/store/shipment';
@@ -46,15 +47,26 @@ const ALERT = new Color(PALETTE.crimson);
 const RISK = new Color(PALETTE.amber);
 const CARBON_LO = new Color(PALETTE.emerald);
 const CARBON_HI = new Color(PALETTE.amber);
-const AMBIENT = new Color('#4F6FA8');
-const FOCUSED = new Color('#2563EB');
 const BOOKED = new Color('#3B6FE6');
+const BOOKED_FOCUSED = new Color('#2563EB');
 
 const REVEAL_MS = 1700;
 /** Opacity of a shipment that is on the network but not in focus. */
 const BACKGROUND_OPACITY = 0.35;
-/** Ambient network corridors: other trade, drawn quieter still. */
-const AMBIENT_OPACITY = 0.28;
+/** Ambient network corridors: other trade, drawn as hairlines so the hero always wins. */
+const AMBIENT_OPACITY = STAGE === 'dark' ? 0.18 : 0.22;
+/** While the camera is down at regional altitude over a live shipment, the network recedes further. */
+const AMBIENT_REGIONAL_OPACITY = 0.1;
+/** A hovered or focused corridor. */
+const AMBIENT_LIT_OPACITY = 0.6;
+const AMBIENT_COMET_GAIN = 0.4;
+/** Comet speed relative to sea lanes: aircraft visibly outrun ships, trains sit between. */
+const MODE_SPEED: Record<AmbientRoute['mode'], number> = { sea: 1, air: 1.6, rail: 1.2 };
+
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lensDim = (lens: Lens) => (lens === 'ulip' ? 1 : lens === 'risk' ? 0.35 : 0);
@@ -249,28 +261,29 @@ function ShipmentArcs({ id }: { id: ShipmentId }) {
 }
 
 /**
- * Other trade on the network: thin translucent lanes with slow micro-pulses, low over
- * the sea so they read as background to the three shipments.
+ * A corridor that is not one of the three live workflows: the ambient network (hairlines
+ * tinted by mode, with slow comets flowing origin to destination), or a lane booked from
+ * the Shipments dashboard (`booked`), drawn bolder in cobalt and drawn on the first time
+ * it is on screen.
  */
-/**
- * A corridor that is not one of the three live workflows: the ambient network, or a
- * lane booked from the Shipments dashboard (`booked`), which is drawn bolder in cobalt
- * and draws itself in the first time it is on screen.
- */
-function AmbientArc({ routeId, seed, booked = false }: { routeId: RouteId; seed: number; booked?: boolean }) {
+function AmbientArc({ lane, routeId, seed, booked = false }: { lane?: AmbientRoute; routeId: RouteId; seed: number; booked?: boolean }) {
   const geometry = tubeFor(routeId);
+  const mode = lane?.mode ?? 'sea';
+  const tint = useMemo(() => new Color(booked ? BOOKED : AMBIENT_TINT[STAGE][mode]), [booked, mode]);
+  const full = useMemo(() => new Color(booked ? BOOKED_FOCUSED : AMBIENT_FULL[STAGE][mode]), [booked, mode]);
   const material = useMemo(() => {
     const u = makeTubeUniforms(0.7, 0.000012);
-    u.uColor.value.copy(booked ? BOOKED : AMBIENT);
-    u.uDone.value.copy(booked ? BOOKED : AMBIENT);
+    u.uColor.value.copy(tint);
+    u.uDone.value.copy(tint);
     u.uComets.value = Math.max(4, Math.round(worldLength(routeId) / 0.09));
-    u.uSpeed.value = 0.07 + seed * 0.013;
+    // Seeded speed and phase, so no two lanes ever pulse in step.
+    u.uSpeed.value = (0.07 + (seed % 5) * 0.013) * MODE_SPEED[mode];
     u.uPhase.value = seed * 0.37;
-    u.uCometGain.value = 0.55;
+    u.uCometGain.value = AMBIENT_COMET_GAIN;
     return makeCoreMaterial(u);
-  }, [routeId, seed, booked]);
+  }, [routeId, seed, mode, tint]);
   const shown = useRef(1);
-  // Lit up while a watch-list shipment on this corridor is being tracked.
+  // Lit up while hovered, or while a watch-list shipment on this corridor is being tracked.
   const lit = useRef(0);
   const bornAt = useRef<number | null>(null);
 
@@ -283,11 +296,12 @@ function AmbientArc({ routeId, seed, booked = false }: { routeId: RouteId; seed:
     u.uWorldPerPx.value = frame.worldPerPx;
     u.uTime.value = clock.elapsedTime;
     const k = 1 - Math.exp(-dt * 6);
-    lit.current += ((st.focus?.routeId === routeId ? 1 : 0) - lit.current) * k;
+    const on = st.focus?.routeId === routeId || pick.ambient === routeId ? 1 : 0;
+    lit.current += (on - lit.current) * k;
     u.uPx.value = lerp(booked ? 1.1 : 0.72, 1.5, lit.current) * lerp(1, 0.6, frame.lod.thin);
-    u.uColor.value.copy(booked ? BOOKED : AMBIENT).lerp(FOCUSED, lit.current);
-    u.uCometGain.value = lerp(booked ? 1.0 : 0.55, 1.4, lit.current);
+    u.uColor.value.copy(tint).lerp(full, lit.current);
     if (booked) {
+      u.uCometGain.value = lerp(1.0, 1.4, lit.current);
       // Draw on from the origin, starting the first frame the globe is rendering.
       if (bornAt.current === null) bornAt.current = clock.elapsedTime;
       const t = (clock.elapsedTime - bornAt.current) / 2.2;
@@ -295,11 +309,15 @@ function AmbientArc({ routeId, seed, booked = false }: { routeId: RouteId; seed:
       u.uOpacity.value = lerp(0.72, 0.95, lit.current);
       return;
     }
-    shown.current += ((st.showNetwork ? 1 : 0) - shown.current) * k;
-    u.uOpacity.value = lerp(AMBIENT_OPACITY, 0.95, lit.current) * shown.current;
+    u.uCometGain.value = lerp(AMBIENT_COMET_GAIN, 1.1, lit.current);
+    shown.current += ((st.showNetwork && st.networkModes[mode] ? 1 : 0) - shown.current) * k;
+    // Down at regional altitude the live shipment owns the screen: the network recedes.
+    const base = lerp(AMBIENT_REGIONAL_OPACITY, AMBIENT_OPACITY, smoothstep(1.2, 1.6, frame.altitude));
+    u.uOpacity.value = lerp(base, AMBIENT_LIT_OPACITY, lit.current) * shown.current;
     u.uDim.value += (lensDim(st.lens) - u.uDim.value) * 0.12;
   });
 
+  // Below the live and booked arcs (1–3), above the clouds.
   return <mesh geometry={geometry} material={material} frustumCulled={false} raycast={() => null} renderOrder={0} />;
 }
 
@@ -320,7 +338,7 @@ export function CorridorArcs() {
   return (
     <group>
       {AMBIENT_ROUTES.map((r, i) => (
-        <AmbientArc key={r.routeId} routeId={r.routeId} seed={i + 1} />
+        <AmbientArc key={r.routeId} lane={r} routeId={r.routeId} seed={i + 1} />
       ))}
       <BookedArcs />
       {SHIPMENT_IDS.map((id) => (

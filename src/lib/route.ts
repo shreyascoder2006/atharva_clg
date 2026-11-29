@@ -43,7 +43,7 @@ export interface RouteGeom {
 }
 
 function build(def: RouteDef): RouteGeom {
-  const step = STEP_KM[def.mode];
+  const step = def.stepKm ?? STEP_KM[def.mode];
   const lat: number[] = [def.waypoints[0][0]];
   const lon: number[] = [def.waypoints[0][1]];
   const km: number[] = [0];

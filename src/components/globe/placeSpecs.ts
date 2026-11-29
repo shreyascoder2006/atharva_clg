@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { PLACES, type Place } from '@/data/shipment';
+import { PLACES, type Place, type RouteId } from '@/data/shipment';
 import { useSchedule } from '@/store/shipment';
 
 export interface LabelSpec {
@@ -12,7 +12,38 @@ export interface LabelSpec {
   strong?: boolean;
   /** Ambient network ports: hidden with the network layer. */
   ambient?: boolean;
+  /** The ambient corridors this place ends (or sits on). Hovering or tracking one shows the label at any altitude. */
+  corridors?: RouteId[];
 }
+
+/** Endpoints of the ambient corridors, labelled at the lowest priority. */
+const AMBIENT_ENDPOINTS: [Place, RouteId[], LabelSpec['align']?][] = [
+  [PLACES.shanghai, ['ambShanghaiJnpt', 'ambShanghaiLongBeach', 'ambChancayShanghai']],
+  [PLACES.singapore, ['ambShanghaiJnpt']],
+  [PLACES.chennai, ['ambChennaiFelixstowe']],
+  [PLACES.colombo, ['ambChennaiFelixstowe']],
+  // Felixstowe sits due west of Rotterdam, whose label runs left: drop it below.
+  [PLACES.felixstowe, ['ambChennaiFelixstowe'], 'below'],
+  [PLACES.newark, ['ambRotterdamNewark']],
+  [PLACES.mombasa, ['ambJebelAliMombasa']],
+  [PLACES.longBeach, ['ambShanghaiLongBeach']],
+  [PLACES.chancay, ['ambChancayShanghai'], 'left'],
+  [PLACES.santos, ['ambMundraSantos']],
+  [PLACES.newcastleAu, ['ambNewcastleKrishnapatnam']],
+  [PLACES.krishnapatnam, ['ambNewcastleKrishnapatnam']],
+  [PLACES.sanAntonio, ['ambSanAntonioPhiladelphia'], 'left'],
+  [PLACES.panama, ['ambSanAntonioPhiladelphia'], 'left'],
+  [PLACES.philadelphia, ['ambSanAntonioPhiladelphia']],
+  [PLACES.hyd, ['ambAirHydOrd']],
+  [PLACES.ord, ['ambAirHydOrd'], 'left'],
+  [PLACES.nbo, ['ambAirNboAms']],
+  [PLACES.schiphol, ['ambAirNboAms']],
+  [PLACES.bog, ['ambAirBogMia'], 'left'],
+  [PLACES.mia, ['ambAirBogMia']],
+  [PLACES.bom, ['ambAirBomLos'], 'left'],
+  [PLACES.los, ['ambAirBomLos'], 'left'],
+  [PLACES.chongqing, ['ambRailChongqingDuisburg']],
+];
 
 const GLOBAL = 1.5;
 const LOCAL = 1.12;
@@ -59,11 +90,8 @@ export function usePlaceSpecs(): LabelSpec[] {
       l({ ...PLACES.mundra, name: 'Mundra · MICT' }, { strong: true, align: 'left' }),
       l(PLACES.surat, { strong: true }),
 
-      // Ambient network ports, from mid zoom down.
-      ...[PLACES.shanghai, PLACES.singapore, PLACES.colombo, PLACES.felixstowe, PLACES.newark, PLACES.mombasa].map((p) =>
-        // Felixstowe sits due west of Rotterdam, whose label runs left: drop it below.
-        g(p, { id: `a:${p.id}`, range: [1.15, 3.3], ambient: true, align: p.id === 'felixstowe' ? 'below' : undefined }),
-      ),
+      // Ambient network ports: at mid zoom, or at any altitude while their corridor is hovered or tracked.
+      ...AMBIENT_ENDPOINTS.map(([p, corridors, align]) => g(p, { id: `a:${p.id}`, range: [1.15, 2.2], ambient: true, corridors, align })),
     ];
     if (routes.has('seaCape')) out.push(g(PLACES.cape, { align: 'left' }));
     if (routes.has('airDwcAms')) out.push(g(PLACES.schiphol));

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { useShallow } from 'zustand/react/shallow';
 
 import { CHANNEL_BY_ID, CHANNEL_FOR, CHANNELS, SEED_MESSAGES, type Author, type ChannelId, type ChatMessage, type MsgChip } from '@/data/comms';
-import { FLEET, type Party } from '@/data/fleet';
+import { AMBIENT_BY_ROUTE, FLEET, type Party } from '@/data/fleet';
 import { LANE_BY_ID, type CustomShipment } from '@/data/lanes';
 import { PARTNERS, type PartnerId } from '@/data/partners';
 import { WATCH_BY_ID } from '@/data/portfolio';
@@ -31,7 +31,7 @@ import { ANCHOR_MS, formatDelta, formatDuration, formatStamp, formatUsd } from '
 import { sha256Hex } from '@/lib/hash';
 import type { LatLon } from '@/lib/geo';
 import { viewFromPath, type ViewId } from '@/lib/routes';
-import type { Tone } from '@/lib/palette';
+import type { AmbientMode, Tone } from '@/lib/palette';
 import {
   DEFAULT_INPUTS,
   batonAt,
@@ -165,6 +165,8 @@ export interface ShipmentState extends Facts {
   sidebarOpen: boolean;
   /** Ambient network corridors on the globe. */
   showNetwork: boolean;
+  /** Per-mode switches for the ambient corridors, under the `showNetwork` master switch. */
+  networkModes: Record<AmbientMode, boolean>;
   role: Role;
   lens: Lens;
   nowH: number;
@@ -203,6 +205,7 @@ export interface ShipmentState extends Facts {
   setSidebarTab: (tab: SidebarTab) => void;
   toggleSidebarCard: () => void;
   toggleNetwork: () => void;
+  toggleNetworkMode: (mode: AmbientMode) => void;
   resolveHold0494: () => void;
   setRole: (role: Role) => void;
   setLens: (lens: Lens) => void;
@@ -405,6 +408,7 @@ export const useShipment = create<ShipmentState>((set, get) => {
     sidebarTab: 'shipments',
     sidebarOpen: true,
     showNetwork: true,
+    networkModes: { sea: true, air: true, rail: true },
     role: 'exporter',
     lens: 'operations',
     nowH: liveHour(),
@@ -450,9 +454,11 @@ export const useShipment = create<ShipmentState>((set, get) => {
       }
       const w = WATCH_BY_ID[id];
       if (!w) return;
+      const mode = AMBIENT_BY_ROUTE[w.routeId]?.mode;
       set((st) => ({
         view: 'tower',
         showNetwork: true,
+        networkModes: mode ? { ...st.networkModes, [mode]: true } : st.networkModes,
         focus: { shipmentId: id, routeId: w.routeId, cam: w.focus.cam, camR: w.focus.camR, nonce: (st.focus?.nonce ?? 0) + 1 },
       }));
       get().pushToast(
@@ -575,6 +581,13 @@ export const useShipment = create<ShipmentState>((set, get) => {
     setSidebarTab: (sidebarTab) => set({ sidebarTab, sidebarOpen: true }),
     toggleSidebarCard: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
     toggleNetwork: () => set((s) => ({ showNetwork: !s.showNetwork })),
+    toggleNetworkMode: (mode) =>
+      set((s) => {
+        const networkModes = { ...s.networkModes, [mode]: !s.networkModes[mode] };
+        // Switching a mode on shows the network again; switching the last one off hides it.
+        const any = Object.values(networkModes).some(Boolean);
+        return { networkModes, showNetwork: any ? (s.networkModes[mode] ? s.showNetwork : true) : false };
+      }),
     resolveHold0494: () => {
       const s = get();
       if (s.hold0494 !== 'active') return;

@@ -47,3 +47,33 @@ export const MODE_HEX = {
   sea: PALETTE.cobalt,
   air: PALETTE.sky,
 } as const;
+
+/**
+ * Arc colours on the dark orbital stage, mirrored in index.css (`--color-arc-*`).
+ * Brighter, slightly cooler steps of the same hues, so they read on a night-side Earth.
+ */
+export const DARK_ARC = {
+  sea: '#60A5FA',
+  air: '#38BDF8',
+  road: '#A78BFA',
+  rail: '#A78BFA',
+  done: '#34D399',
+  alert: '#F87171',
+  risk: '#FBBF24',
+} as const;
+
+export type AmbientMode = 'sea' | 'air' | 'rail';
+
+/**
+ * Ambient corridors are tinted by mode but desaturated, so the hero shipment stays the
+ * loudest line on screen. Hovered or focused lanes lerp to the full mode colour.
+ */
+export const AMBIENT_TINT: Record<'dark' | 'light', Record<AmbientMode, string>> = {
+  dark: { sea: '#60A5FA', air: '#7DD3FC', rail: '#C4B5FD' },
+  light: { sea: '#4F6FA8', air: '#4E8DB8', rail: '#7E6FB8' },
+};
+
+export const AMBIENT_FULL: Record<'dark' | 'light', Record<AmbientMode, string>> = {
+  dark: { sea: DARK_ARC.sea, air: DARK_ARC.air, rail: DARK_ARC.rail },
+  light: { sea: MODE_HEX.sea, air: MODE_HEX.air, rail: MODE_HEX.rail },
+};

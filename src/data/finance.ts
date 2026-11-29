@@ -27,6 +27,9 @@ export const COSTS: Record<string, Record<CostCategory, number>> = {
   'SHP-2611-0466': { freight: 2950, customs: 520, inland: 230, port: 410, insurance: 260 },
   'SHP-2611-0507': { freight: 3320, customs: 290, inland: 140, port: 350, insurance: 170 },
   'SHP-2611-0531': { freight: 1840, customs: 260, inland: 90, port: 220, insurance: 120 },
+  'SHP-2611-0548': { freight: 3960, customs: 340, inland: 410, port: 360, insurance: 280 },
+  'SHP-2611-0553': { freight: 4780, customs: 1120, inland: 160, port: 690, insurance: 90 },
+  'SHP-2611-0561': { freight: 6120, customs: 420, inland: 180, port: 150, insurance: 940 },
 };
 
 /** Demurrage and detention already invoiced, USD. Live exposure is added on top. */
