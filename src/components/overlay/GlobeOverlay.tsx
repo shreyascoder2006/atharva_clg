@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Box, ChevronRight, Navigation, Plane, Ship, TrainFront } from 'lucide-react';
+import { Box, ChevronRight, Factory, Navigation, Plane, Ship, TrainFront, Warehouse } from 'lucide-react';
 
 import { useAnchorRef } from '@/components/globe/anchors';
 import { corridorTip, pick, subscribeAmbientHover } from '@/components/globe/pickState';
@@ -8,6 +8,7 @@ import { DIORAMAS, type DioramaLabel } from '@/components/globe/dioramaData';
 import { CountUp, RoleAvatar } from '@/components/hud/ui';
 import { AMBIENT_BY_ROUTE, FLEET } from '@/data/fleet';
 import { WATCHLIST } from '@/data/portfolio';
+import { SITE_TWINS, SITES, type Site } from '@/data/sites';
 import { PORTS, ROLES, ULIP, type PortCongestion, type UlipConnector } from '@/data/shipment';
 import { formatDuration, formatLatLonShort, formatStamp } from '@/lib/format';
 import { portReading } from '@/lib/congestion';
@@ -36,8 +37,37 @@ export function GlobeOverlay() {
       ))}
       <HubTag />
       {DIORAMAS.flatMap((d) => d.labels.map((l, i) => <DioramaTag key={`${d.id}:${i}`} id={`dio:${d.id}:${i}`} label={l} />))}
+      {SITE_TWINS && SITES.map((s) => <SiteTag key={s.id} site={s} />)}
       <TelemetryPin />
       <CorridorTooltip />
+    </div>
+  );
+}
+
+const SITE_ICON = { factory: Factory, godown: Warehouse, ship: Ship } as const;
+const SITE_KIND = { factory: 'Factory', godown: 'Godown', ship: 'Ship' } as const;
+
+/**
+ * A factory, godown or ship you can walk into. Click it, or keep zooming in over it at the
+ * closest approach, and it opens as a 3D site twin.
+ */
+function SiteTag({ site }: { site: Site }) {
+  const ref = useAnchorRef(`site:${site.id}`);
+  const enter = useShipment((s) => s.enterSite);
+  const Icon = SITE_ICON[site.kind];
+  return (
+    <div ref={ref} className="transition-opacity duration-150">
+      <button
+        onClick={() => enter(site.id)}
+        className="glass pointer-events-auto flex -translate-x-1/2 translate-y-2 items-center gap-2 rounded-full py-1 pr-1 pl-2 whitespace-nowrap transition-colors hover:bg-[var(--hud-raised-hover)]"
+        title={`Enter ${site.name}`}
+      >
+        <Icon size={14} className="text-muted" aria-hidden />
+        <span className="text-[12px] leading-tight">
+          <span className="font-semibold text-ink">{site.name}</span> <span className="text-muted">· {SITE_KIND[site.kind]}</span>
+        </span>
+        <span className="rounded-full bg-cobalt px-2 py-0.5 text-[11px] font-semibold text-white">Enter</span>
+      </button>
     </div>
   );
 }

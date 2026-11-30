@@ -130,13 +130,15 @@ function useShortcuts() {
         return;
       }
       if (e.key === 'Escape') {
-        if (s.xrayOpen) s.setXray(false);
+        if (s.site) s.exitSite();
+        else if (s.xrayOpen) s.setXray(false);
         else if (s.twin !== 'closed') s.closeTwin();
         else if (s.phoneOpen) s.setPhone(false);
         else if (s.focusMode) s.setFocusMode(false);
         return;
       }
       // F toggles focus mode (globe only, for presenting).
+      if (s.site) return; // Keys belong to the site twin while it is open.
       if (e.key.toLowerCase() === 'f' && s.view === 'tower' && !s.xrayOpen && s.twin === 'closed') {
         s.setFocusMode(!s.focusMode);
         return;

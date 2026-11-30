@@ -203,6 +203,10 @@ export interface ShipmentState extends Facts {
   focusMode: boolean;
   /** The command bar's shipment switcher popover (also opened with ⌘K / Ctrl+K). */
   switcherOpen: boolean;
+  /** The factory, godown or ship open as a 3D site twin (data/sites.ts), if any. */
+  site: string | null;
+  /** Set on the first site visit so the lazily loaded scene stays mounted for its exit. */
+  siteLoaded: boolean;
   /** The active lens's legend card above the lens control. */
   legendOpen: boolean;
   /** Globe layers from the Layers popover. */
@@ -246,6 +250,8 @@ export interface ShipmentState extends Facts {
   toggleTimeline: () => void;
   setFocusMode: (on: boolean) => void;
   setSwitcher: (open: boolean) => void;
+  enterSite: (id: string) => void;
+  exitSite: () => void;
   setLegend: (open: boolean) => void;
   setLayer: <K extends keyof GlobeLayers>(key: K, value: GlobeLayers[K]) => void;
   setMotionPaused: (paused: boolean) => void;
@@ -459,6 +465,8 @@ export const useShipment = create<ShipmentState>((set, get) => {
     timelineOpen: false,
     focusMode: false,
     switcherOpen: false,
+    site: null,
+    siteLoaded: false,
     legendOpen: false,
     // On the photoreal stage the dot matrix and the 15° grid would read as game UI over
     // a real planet, so they start off (still one toggle away in Layers).
@@ -669,6 +677,12 @@ export const useShipment = create<ShipmentState>((set, get) => {
     toggleTimeline: () => set((s) => ({ timelineOpen: !s.timelineOpen })),
     setFocusMode: (focusMode) => set({ focusMode }),
     setSwitcher: (switcherOpen) => set({ switcherOpen }),
+    enterSite: (id) => {
+      const s = get();
+      if (s.twin !== 'closed' || s.site === id) return;
+      set({ site: id, siteLoaded: true, phoneOpen: false, xrayOpen: false });
+    },
+    exitSite: () => set({ site: null }),
     setLegend: (legendOpen) => set({ legendOpen }),
     setLayer: (key, value) => set((s) => ({ layers: { ...s.layers, [key]: value } })),
     setMotionPaused: (motionPaused) => set({ motionPaused }),

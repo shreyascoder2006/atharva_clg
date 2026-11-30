@@ -1,6 +1,7 @@
 import { Suspense, useLayoutEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 
+import { SITE_TWINS } from '@/data/sites';
 import { useShipment } from '@/store/shipment';
 import { DARK_STAGE } from '@/lib/stage';
 import { AnchorProjector } from './anchors';
@@ -20,6 +21,7 @@ import { PortDioramas } from './PortDioramas';
 import { VectorLines } from './VectorLines';
 import { RoutePicker } from './RoutePicker';
 import { ShipmentMarkers } from './ShipmentMarkers';
+import { SiteAnchors } from './SiteAnchors';
 import { SonarField } from './SonarField';
 import { GlobePost, SpaceBackdrop } from './SpaceStage';
 import { Stars } from './Stars';
@@ -43,9 +45,10 @@ const SMALL_SCREEN = typeof window !== 'undefined' && Math.min(window.innerWidth
  */
 export function GlobeScene({ active = true }: { active?: boolean }) {
   const twinOpen = useShipment((s) => s.twin === 'open');
+  const siteOpen = useShipment((s) => s.site !== null);
   // Off the Control Tower, or under a site twin, the canvas stays mounted (no context
   // loss, no reload flicker on the way back) but stops rendering entirely.
-  const running = active && !twinOpen;
+  const running = active && !twinOpen && !siteOpen;
   // Bumped only by "Reload globe" after a graphics failure; otherwise the canvas is
   // never remounted.
   const [epoch, setEpoch] = useState(0);
@@ -107,6 +110,7 @@ function GlobeStage({ running }: { running: boolean }) {
         <SonarField />
         <UlipPulse />
         <PlaceLabels />
+        {SITE_TWINS && <SiteAnchors />}
         <ShipmentMarkers />
         {/* Last, so it projects labels after everything has moved this frame. */}
         <AnchorProjector />

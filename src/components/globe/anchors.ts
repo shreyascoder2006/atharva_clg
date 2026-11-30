@@ -46,7 +46,7 @@ export interface Anchor {
 /** Default priority from the anchor's id; PlaceLabels refines `place:` anchors each frame. */
 function defaultPriority(id: string): number {
   if (id === 'cargo') return 0;
-  if (id.startsWith('port:')) return 2;
+  if (id.startsWith('port:') || id.startsWith('site:')) return 2;
   if (id.startsWith('place:a:')) return 6;
   if (id.startsWith('place:')) return 3;
   if (id.startsWith('ulip:') || id === 'hub') return 4;
