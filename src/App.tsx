@@ -266,7 +266,9 @@ function ControlTower({ active }: { active: boolean }) {
   const setSwitcher = useShipment((s) => s.setSwitcher);
   const layout = useHudLayout();
   return (
-    <div data-stage={STAGE} className="absolute inset-0">
+    // The dark stage's own ground, the backdrop's darkest stop, so a globe that is not drawing
+    // (a graphics failure, the first frame) never shows the light studio sweep behind it.
+    <div data-stage={STAGE} className={STAGE === 'dark' ? 'absolute inset-0 bg-[#03060D]' : 'absolute inset-0'}>
       <motion.div
         className="absolute inset-0"
         animate={{ scale: twin === 'open' ? 1.04 : 1, opacity: twin === 'open' ? 0.6 : 1 }}

@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect } from 'react';
+import { Suspense, useLayoutEffect, useState } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 
 import { useShipment } from '@/store/shipment';
@@ -10,6 +10,7 @@ import { CameraRig } from './CameraRig';
 import { CongestionPillars } from './CongestionPillars';
 import { CorridorArcs } from './CorridorArcs';
 import { FrameDriver } from './frame';
+import { GlobeBoundary, GlobeHealthProbe, GlobeNotice } from './GlobeHealth';
 import { GlobeShadowDriver } from './GlobeShadow';
 import { GlobeCore, Graticule, LandDots } from './LandDots';
 import { PerfProbe } from './PerfProbe';
@@ -42,21 +43,42 @@ const SMALL_SCREEN = typeof window !== 'undefined' && Math.min(window.innerWidth
  */
 export function GlobeScene({ active = true }: { active?: boolean }) {
   const twinOpen = useShipment((s) => s.twin === 'open');
-  // Off the Control Tower the canvas stays mounted (no context loss, no reload
-  // flicker on the way back) but stops rendering entirely.
+  // Off the Control Tower, or under a site twin, the canvas stays mounted (no context
+  // loss, no reload flicker on the way back) but stops rendering entirely.
   const running = active && !twinOpen;
+  // Bumped only by "Reload globe" after a graphics failure; otherwise the canvas is
+  // never remounted.
+  const [epoch, setEpoch] = useState(0);
 
   return (
-    <Canvas
-      shadows="percentage"
-      flat
-      dpr={[1, 1.75]}
-      frameloop={running ? 'always' : 'never'}
-      gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-      camera={{ fov: 40, near: 0.002, far: 40, position: [0, 0, 4.6] }}
-      onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
-      aria-label="3D globe showing the shipment corridor"
-    >
+    <>
+      <GlobeBoundary resetKey={epoch}>
+        <Canvas
+          key={epoch}
+          shadows="percentage"
+          flat
+          dpr={[1, 1.75]}
+          frameloop={running ? 'always' : 'never'}
+          // The browser's default GPU. Asking for the discrete one makes some dual-GPU
+          // Windows laptops render on one adapter and composite on the other, which can
+          // leave the canvas black.
+          gl={{ antialias: true, alpha: true }}
+          camera={{ fov: 40, near: 0.002, far: 40, position: [0, 0, 4.6] }}
+          onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}
+          aria-label="3D globe showing the shipment corridor"
+        >
+          <GlobeHealthProbe />
+          <GlobeStage running={running} />
+        </Canvas>
+      </GlobeBoundary>
+      <GlobeNotice onReload={() => setEpoch((n) => n + 1)} />
+    </>
+  );
+}
+
+function GlobeStage({ running }: { running: boolean }) {
+  return (
+    <>
       <ResumeClock running={running} />
       {PERF && <PerfProbe />}
       <FrameDriver />
@@ -93,7 +115,7 @@ export function GlobeScene({ active = true }: { active?: boolean }) {
       <CameraRig />
       <RoutePicker />
       {DARK_STAGE && !SMALL_SCREEN && <GlobePost />}
-    </Canvas>
+    </>
   );
 }
 
