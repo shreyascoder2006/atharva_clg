@@ -2,37 +2,20 @@ import { Component, useEffect, useSyncExternalStore, type ReactNode } from 'reac
 import { useThree } from '@react-three/fiber';
 import { RotateCcw, TriangleAlert } from 'lucide-react';
 
+import { globeHealth, type FailureKind } from './healthState';
+
 /**
  * Keeps a graphics failure from looking like an empty screen.
  *
- * WebGL can fail in three ways the rest of the app never sees: the browser cannot create a
+ * WebGL can fail in ways the rest of the app never sees: the browser cannot create a
  * context at all, the driver resets and takes the context with it (laptops switching GPUs,
- * waking from sleep, a GPU timeout), or a shader will not compile on that driver. Each one
- * used to leave a blank stage with the HUD floating over it. Now the stage says what
- * happened and offers to start the globe again.
+ * waking from sleep, a GPU timeout), a shader will not compile on that driver, or the
+ * driver draws a solid black frame (SpaceStage's frame guard). Each one used to leave a
+ * blank stage with the HUD floating over it. Now the stage says what happened and offers
+ * to start the globe again.
  */
-type Failure = { kind: 'unsupported' | 'lost' | 'shader'; detail: string };
-
-let failure: Failure | null = null;
-let gpu = '';
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-
-function report(f: Failure | null) {
-  // The first failure is the cause; later ones are usually its consequences.
-  if (f && failure) return;
-  failure = f;
-  emit();
-}
-
 function useFailure() {
-  return useSyncExternalStore(subscribe, () => failure);
+  return useSyncExternalStore(globeHealth.subscribe, globeHealth.failure);
 }
 
 /** Inside the Canvas: watches the context and the shader compiler. */
@@ -40,25 +23,25 @@ export function GlobeHealthProbe() {
   const gl = useThree((s) => s.gl);
   useEffect(() => {
     const ctx = gl.getContext();
-    gpu = String(ctx.getParameter(ctx.RENDERER) ?? '');
+    globeHealth.setGpu(String(ctx.getParameter(ctx.RENDERER) ?? ''));
     const canvas = gl.domElement;
     const onLost = (e: Event) => {
       // Ask the browser to restore the context rather than abandon it.
       e.preventDefault();
-      report({
+      globeHealth.report({
         kind: 'lost',
         detail: 'The graphics driver reset the 3D context.',
       });
     };
     const onRestored = () => {
-      if (failure?.kind === 'lost') report(null);
+      if (globeHealth.failure()?.kind === 'lost') globeHealth.report(null);
     };
     canvas.addEventListener('webglcontextlost', onLost);
     canvas.addEventListener('webglcontextrestored', onRestored);
     gl.debug.onShaderError = (g, program, vs, fs) => {
       const log = [g.getProgramInfoLog(program), g.getShaderInfoLog(vs), g.getShaderInfoLog(fs)].filter(Boolean).join('\n').trim();
       console.error('Globe shader failed to compile on this GPU:', log);
-      report({
+      globeHealth.report({
         kind: 'shader',
         detail: log.split('\n')[0]?.slice(0, 160) || 'A shader failed to compile.',
       });
@@ -80,7 +63,7 @@ export class GlobeBoundary extends Component<{ children: ReactNode; resetKey: nu
   }
   componentDidCatch(error: unknown) {
     const msg = error instanceof Error ? error.message : String(error);
-    report({ kind: 'unsupported', detail: msg.slice(0, 160) });
+    globeHealth.report({ kind: 'unsupported', detail: msg.slice(0, 160) });
   }
   componentDidUpdate(prev: { resetKey: number }) {
     if (prev.resetKey !== this.props.resetKey && this.state.failed) this.setState({ failed: false });
@@ -90,7 +73,7 @@ export class GlobeBoundary extends Component<{ children: ReactNode; resetKey: nu
   }
 }
 
-const COPY: Record<Failure['kind'], { title: string; body: string }> = {
+const COPY: Record<FailureKind, { title: string; body: string }> = {
   lost: {
     title: 'The globe stopped drawing',
     body: 'Your graphics driver reset. This happens on some laptops with two GPUs, or after the computer wakes from sleep. Everything else on the page still works.',
@@ -98,6 +81,10 @@ const COPY: Record<Failure['kind'], { title: string; body: string }> = {
   shader: {
     title: 'The globe could not draw on this GPU',
     body: 'One of its shaders did not compile on this graphics driver. Reloading usually fixes it; if it does not, try the classic globe.',
+  },
+  black: {
+    title: 'The globe drew an empty frame on this GPU',
+    body: 'The graphics driver accepted the 3D scene but returned a black image. Reload the globe, update the graphics driver, or switch to the classic globe.',
   },
   unsupported: {
     title: 'This browser cannot draw the 3D globe',
@@ -123,7 +110,7 @@ export function GlobeNotice({ onReload }: { onReload: () => void }) {
           <button
             type="button"
             onClick={() => {
-              report(null);
+              globeHealth.report(null);
               onReload();
             }}
             className="flex h-8 items-center gap-1.5 rounded-lg bg-cobalt px-3 text-[12px] font-semibold text-white transition-transform active:scale-[0.98]"
@@ -138,7 +125,7 @@ export function GlobeNotice({ onReload }: { onReload: () => void }) {
         </div>
         <p className="num mt-3 text-[10.5px] break-words text-muted">
           {f.detail}
-          {gpu && ` · ${gpu}`}
+          {globeHealth.gpu() && ` · ${globeHealth.gpu()}`}
         </p>
       </div>
     </div>

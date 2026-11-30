@@ -134,7 +134,7 @@ const haloFragment = /* glsl */ `
     float alert = uAlertOn * step(uAlert.x, vU) * step(vU, uAlert.y);
     col = mix(col, uAlertColor, alert);
     col = mix(col, uCarbonColor, uCarbon);
-    float glow = pow(vFacing, 2.2);
+    float glow = pow(max(vFacing, 0.0), 2.2);
     float beat = 1.0 + alert * 0.8 * (0.5 + 0.5 * sin(uTime * 6.0));
     gl_FragColor = vec4(col, glow * 0.17 * beat * uOpacity * (1.0 - 0.8 * uDim));
   }

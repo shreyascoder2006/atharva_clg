@@ -197,7 +197,9 @@ export function GlobeCore() {
             vec3 r2 = cross(surfNorm, sx);
             float det = dot(sx, r1) * faceDir;
             vec3 grad = sign(det) * (dHdxy.x * r1 + dHdxy.y * r2);
-            return normalize(abs(det) * surfNorm - grad);
+            vec3 n = abs(det) * surfNorm - grad;
+            // Flat or degenerate derivatives give a zero vector; keep the surface normal.
+            return dot(n, n) > 1e-24 ? normalize(n) : surfNorm;
           }`,
         )
         .replace(
@@ -298,7 +300,7 @@ export function GlobeCore() {
             vec3 nV = normalize(vNormal);
             float sd = dot(nV, uSunView);
             // A soft, faintly warm terminator.
-            float band = exp(-pow(sd / 0.16, 2.0));
+            float band = exp(-pow(abs(sd / 0.16), 2.0));
             outgoingLight *= mix(vec3(1.0), vec3(1.0, 0.8, 0.58), band * 0.45 * uPhoto);
             outgoingLight = acesFit(outgoingLight);
             // City lights on the night side, warm sodium, added after tone mapping so the
@@ -314,6 +316,9 @@ export function GlobeCore() {
             float limb = pow(1.0 - facing, 3.2);
             float day = smoothstep(-0.15, 0.35, sd);
             outgoingLight = mix(outgoingLight, vec3(0.42, 0.66, 1.0), limb * 0.45 * day);
+            // Never hand bloom a negative or non-finite value: its blur would spread one bad
+            // pixel across the frame. (max() drops NaN on Direct3D, where this matters.)
+            outgoingLight = min(max(outgoingLight, vec3(0.0)), vec3(64.0));
           }
           #else
           // Atmospheric limb: the edge of the sphere lifts towards white, like daylight

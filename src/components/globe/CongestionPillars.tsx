@@ -31,9 +31,9 @@ const fragmentShader = /* glsl */ `
   varying float vH;
   varying float vFacing;
   void main() {
-    float body = mix(0.42, 0.05, pow(vH, 0.8));
-    float rim = pow(1.0 - vFacing, 2.2) * (1.0 - vH * 0.55) * 0.7;
-    float band = exp(-pow((fract(vH * 2.5 - uTime * 0.28) - 0.5) * 12.0, 2.0)) * 0.22 * (1.0 - vH);
+    float body = mix(0.42, 0.05, pow(max(vH, 0.0), 0.8));
+    float rim = pow(max(1.0 - vFacing, 0.0), 2.2) * (1.0 - vH * 0.55) * 0.7;
+    float band = exp(-pow(abs((fract(vH * 2.5 - uTime * 0.28) - 0.5) * 12.0), 2.0)) * 0.22 * (1.0 - vH);
     vec3 col = mix(uColor, vec3(1.0), 0.12 + band * 0.6);
     gl_FragColor = vec4(col, (body + rim + band) * uOpacity);
   }

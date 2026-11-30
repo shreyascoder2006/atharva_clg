@@ -53,7 +53,7 @@ const pulseMaterial = () =>
         float a = 0.0;
         for (int i = 0; i < 2; i++) {
           float p = fract(uTime * 0.55 + float(i) * 0.5);
-          a += exp(-pow((d - p) * 9.0, 2.0)) * (1.0 - p) * 0.55;
+          a += exp(-pow(abs((d - p) * 9.0), 2.0)) * (1.0 - p) * 0.55;
         }
         a += (1.0 - smoothstep(0.0, 0.32, d)) * 0.16;
         gl_FragColor = vec4(uColor, a * uOpacity);
@@ -77,7 +77,7 @@ const trailMaterial = (color: string, power: number, ripples: number) =>
         float t = vUv.x;
         float edge = 1.0 - abs(vUv.y * 2.0 - 1.0);
         float ripple = mix(1.0, 0.62 + 0.38 * sin(t * 30.0 - uTime * 5.0), ${ripples.toFixed(2)});
-        float a = pow(1.0 - t, ${power.toFixed(2)}) * smoothstep(0.0, 0.6, edge) * ripple * uOpacity;
+        float a = pow(max(1.0 - t, 0.0), ${power.toFixed(2)}) * smoothstep(0.0, 0.6, edge) * ripple * uOpacity;
         gl_FragColor = vec4(uColor, a);
       }`,
     transparent: true,
@@ -260,7 +260,7 @@ const ringMaterial = () =>
         float ring = smoothstep(0.52, 0.6, d) * (1.0 - smoothstep(0.68, 0.76, d));
         float dot = 1.0 - smoothstep(0.16, 0.24, d);
         float p = fract(uTime * 0.6);
-        float wave = exp(-pow((d - 0.55 - p * 0.45) * 12.0, 2.0)) * (1.0 - p) * uPulse;
+        float wave = exp(-pow(abs((d - 0.55 - p * 0.45) * 12.0), 2.0)) * (1.0 - p) * uPulse;
         gl_FragColor = vec4(uColor, (ring * 0.95 + dot + wave * 0.8) * uOpacity);
       }`,
     transparent: true,

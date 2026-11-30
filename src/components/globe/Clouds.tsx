@@ -36,7 +36,7 @@ const fragmentShader = /* glsl */ `
     // Lambert from the shared sun, a soft terminator, and a little forward scattering
     // (a silver lining) at the limb when the sun is behind the cloud.
     float lit = smoothstep(-0.12, 0.3, mu) * (0.55 + 0.45 * max(mu, 0.0));
-    float forward = pow(max(dot(-v, uSun), 0.0), 6.0) * pow(1.0 - max(dot(n, v), 0.0), 2.0);
+    float forward = pow(max(dot(-v, uSun), 0.0), 6.0) * pow(clamp(1.0 - dot(n, v), 0.0, 1.0), 2.0);
     vec3 col = vec3(0.96, 0.97, 1.0) * min(0.9, lit + forward * 0.35);
     // Feather the silhouette so the shell has no hard edge at the limb.
     float edge = smoothstep(0.0, 0.18, dot(n, v));

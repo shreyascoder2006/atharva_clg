@@ -34,8 +34,8 @@ const fragmentShader = /* glsl */ `
     float a = 0.0;
     for (int i = 0; i < 3; i++) {
       float p = clamp((uAge - float(i) * 0.32) / 2.1, 0.0, 1.0);
-      float ease = 1.0 - pow(1.0 - p, 3.0);
-      float ring = exp(-pow((d - ease) * 16.0, 2.0));
+      float ease = 1.0 - pow(max(1.0 - p, 0.0), 3.0);
+      float ring = exp(-pow(abs((d - ease) * 16.0), 2.0));
       a += ring * (1.0 - p) * step(0.001, p);
     }
     float flash = (1.0 - smoothstep(0.0, 0.14, d)) * exp(-uAge * 2.2);

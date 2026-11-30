@@ -122,7 +122,7 @@ const rippleMaterial = () =>
         float a = 0.0;
         for (int i = 0; i < 3; i++) {
           float p = fract(uTime * 0.18 + float(i) / 3.0);
-          a += exp(-pow((d - p) * 22.0, 2.0)) * (1.0 - p);
+          a += exp(-pow(abs((d - p) * 22.0), 2.0)) * (1.0 - p);
         }
         gl_FragColor = vec4(uColor, a * 0.35 * uOpacity);
       }`,

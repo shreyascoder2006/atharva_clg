@@ -118,7 +118,7 @@ function GlobeStage({ running }: { running: boolean }) {
 
       <CameraRig />
       <RoutePicker />
-      {DARK_STAGE && !SMALL_SCREEN && <GlobePost />}
+      {DARK_STAGE && <GlobePost small={SMALL_SCREEN} />}
     </>
   );
 }
