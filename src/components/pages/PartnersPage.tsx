@@ -63,7 +63,7 @@ const TABS: { value: DirTab; label: string }[] = [
 export default function PartnersPage() {
   const tab = useAutopilot((s) => s.ws.dirTab);
   // A new tab starts with clean filters; selections carry over (one RFQ can span forwarders and lines).
-  const setTab = (dirTab: DirTab) => useAutopilot.getState().setWs((w) => (w.dirTab === dirTab ? {} : { dirTab, from: '', to: '', needs: [], quantity: '' }));
+  const setTab = (dirTab: DirTab) => useAutopilot.getState().setWs((w) => (w.dirTab === dirTab ? {} : { dirTab, from: '', to: '', needs: [], quantity: '', picks: [], reviewOpen: false }));
   const tabRef = useAutopilotTarget<HTMLDivElement>(T.partners.tab, { select: (v) => TABS.some((t) => t.value === v) && setTab(v as DirTab) });
   return (
     <DashPage

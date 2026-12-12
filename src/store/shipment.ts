@@ -522,7 +522,7 @@ export const useShipment = create<ShipmentState>((set, get) => {
           view: 'tower',
           focus: { shipmentId: id, routeId: lane.route.id, cam: lane.focus.cam, camR: lane.focus.camR, nonce: (st.focus?.nonce ?? 0) + 1 },
         }));
-        get().pushToast({ tone: 'cobalt', title: `Tracking ${id} · ${lane.label}`, body: `${lane.carrier} · booked ${custom.cargo.toLowerCase()}.` }, 4200);
+        get().pushToast({ tone: 'cobalt', title: `Tracking ${id} · ${lane.label}`, body: custom.consignment ? `${custom.cargo} · planned, not booked. Route shown for planning only.` : `${lane.carrier} · booked ${custom.cargo.toLowerCase()}.` }, 4200);
         return;
       }
       const w = WATCH_BY_ID[id];

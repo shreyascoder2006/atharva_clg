@@ -17,6 +17,7 @@ import { BAR_H, GAP, useHudLayout } from '@/components/shell/hudLayout';
 import { NAV_BAR_MOBILE, railOffset, useIsMobile } from '@/components/shell/layout';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { DocXrayModal } from '@/components/xray/DocXrayModal';
+import { AutopilotLayer } from '@/components/autopilot/AutopilotLayer';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { LiveBoundary, LiveLoading } from '@/components/live/LiveFallbacks';
 import { ROLE_ORDER, ULIP } from '@/data/shipment';
@@ -219,7 +220,7 @@ export default function App() {
 
       {/* Dashboards, right of the rail. The container itself is click-through: on the
           Control Tower it is empty and must not swallow the globe's drag, zoom and picking. */}
-      <div className="pointer-events-none absolute top-0 right-0 bottom-[var(--navb)] left-[var(--rail)] transition-[left] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
+      <div className="pointer-events-none absolute top-0 right-[var(--ap-w,0px)] bottom-[var(--navb)] left-[var(--rail)] transition-[left,right] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]">
         <AnimatePresence initial={false}>
           {!tower && (
             <motion.main
@@ -243,7 +244,7 @@ export default function App() {
       {tower ? (
         <TowerToasts />
       ) : (
-        <div className="pointer-events-none absolute right-6 bottom-[calc(24px+var(--navb))] z-40 flex justify-end max-md:right-4 max-md:left-[calc(var(--rail)+16px)]">
+        <div className="pointer-events-none absolute right-[calc(24px+var(--ap-w,0px))] bottom-[calc(88px+var(--navb))] z-40 flex justify-end max-md:right-4 max-md:left-[calc(var(--rail)+16px)]">
           <Toasts />
         </div>
       )}
@@ -262,6 +263,7 @@ export default function App() {
         </LiveBoundary>
       )}
       <CommandPalette />
+      <AutopilotLayer />
     </div>
     </MotionConfig>
   );

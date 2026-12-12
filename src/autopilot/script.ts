@@ -5,7 +5,7 @@
  * run replayable and testable. Every `send` is preceded by an `approve` for the same
  * gate; the engine enforces that again at run time.
  */
-import { PROVIDER_BY_ID, type Capability } from '@/data/providers';
+import { CAPABILITY_LABEL, PROVIDER_BY_ID, type Capability } from '@/data/providers';
 import type { ViewId } from '@/lib/routes';
 import { DEMO_EXPORTER } from './compliance/rules';
 import { evaluate, LICENCE_FLAG, type Rag } from './compliance/engine';
@@ -95,7 +95,7 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
   };
   const pick = (ids: string[]) => ids.forEach((id) => steps.push({ kind: 'click', target: T.partners.select(id), label: PROVIDER_BY_ID[id].name }));
   const tab = (category: ProviderCategory, label: string) => steps.push({ kind: 'ensure', target: T.partners.tab, value: category, label });
-  const need = (caps: Capability[]) => caps.forEach((c) => steps.push({ kind: 'select', target: T.partners.need, value: c, label: c }));
+  const need = (caps: Capability[]) => caps.forEach((c) => steps.push({ kind: 'select', target: T.partners.need, value: c, label: CAPABILITY_LABEL[c] }));
   const range = (ids: { id: string; n: number }[], basis: string) => ({
     low: sum(ids.map(({ id, n }) => PROVIDER_BY_ID[id].price.low * n)),
     high: sum(ids.map(({ id, n }) => PROVIDER_BY_ID[id].price.high * n)),

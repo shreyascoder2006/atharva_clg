@@ -96,6 +96,8 @@ export interface CursorState {
   /** Increments on each click, for the ripple. */
   clicks: number;
   target: string | null;
+  /** How long the current move takes, in ms (already divided by speed). */
+  moveMs: number;
 }
 
 export interface AutopilotState {
@@ -148,7 +150,7 @@ export const useAutopilot = create<AutopilotState>()((set, get) => ({
   skippedGates: [],
   log: [],
   outbound: [],
-  cursor: { x: -100, y: -100, visible: false, label: '', clicks: 0, target: null },
+  cursor: { x: -100, y: -100, visible: false, label: '', clicks: 0, target: null, moveMs: 0 },
   ws: EMPTY_WORKSPACE,
 
   setChatOpen: (chatOpen) => set({ chatOpen }),
