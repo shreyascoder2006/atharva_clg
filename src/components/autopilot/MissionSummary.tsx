@@ -14,6 +14,7 @@ import { useAutopilot, type OutboundRequest } from '@/autopilot/store';
 import { currentCompliance, gateSummaries, rankOceanQuotes } from '@/autopilot/summary';
 import { SIMULATED_LABEL } from '@/autopilot/transport';
 import { GATE_IDS } from '@/autopilot/types';
+import { ConnectorSummary } from './ConnectorSummary';
 import { ghostBtn, primaryBtn } from './fields';
 import { RAG_STYLE } from './rag';
 
@@ -96,6 +97,8 @@ function SummaryCard() {
               ))}
             </ul>
           </section>
+
+          <ConnectorSummary />
 
           {ranked.length > 0 && (
             <section>

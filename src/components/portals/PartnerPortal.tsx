@@ -16,11 +16,13 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Lock, RotateCw, X } from 'lucide-react';
 
 import { getScript } from '@/autopilot/controller';
+import { shippingBillView } from '@/autopilot/integrations/shippingBill';
 import { oceanView, roadView, type PortalKind } from '@/autopilot/portals';
 import { useAutopilot, type OutboundRequest, type PortalPhase, type PortalView } from '@/autopilot/store';
 import { useIsMobile } from '@/components/shell/layout';
 import { PROVIDER_BY_ID } from '@/data/providers';
 import { brandFor } from './brands';
+import { CustomsPortal } from './CustomsPortal';
 import { OceanPortal } from './OceanPortal';
 import { RoadPortal } from './RoadPortal';
 
@@ -36,6 +38,8 @@ export function PartnerPortal() {
 function PortalWindow({ view }: { view: PortalView }) {
   const record = useAutopilot((s) => s.outbound.find((o) => o.id === view.requestId));
   const intent = useAutopilot((s) => s.brief.intent);
+  const answers = useAutopilot((s) => s.brief.answers);
+  const invoice = useAutopilot((s) => s.ws.invoice);
   const mobile = useIsMobile();
   const bodyRef = useRef<HTMLDivElement>(null);
   const targets = useRef<Partial<Record<PartnerTarget, HTMLElement | null>>>({});
@@ -49,8 +53,10 @@ function PortalWindow({ view }: { view: PortalView }) {
   const brand = brandFor(provider, view.kind, record.providerName);
   const road = view.kind === 'road' ? roadView(record, request, view.phase) : null;
   const ocean = view.kind === 'ocean' ? oceanView(record, request, intent, view.phase) : null;
-  const ref = road?.ref ?? ocean?.ref ?? '';
-  const path = view.phase === 'inbox' ? (road ? '/inbox' : '/quotes') : `/${road ? 'requests' : 'quotes'}/${ref}`;
+  const customs = view.kind === 'customs' && intent ? shippingBillView({ record, request, intent, answers, invoice, phase: view.phase, now: record.reply?.at ?? record.sentAt }) : null;
+  const ref = road?.ref ?? ocean?.ref ?? customs?.ref ?? '';
+  const section = PATH[view.kind];
+  const path = view.phase === 'inbox' ? `/${section[0]}` : `/${section[1]}/${ref}`;
   const close = () => useAutopilot.getState().setPortal(null);
 
   return (
@@ -76,20 +82,31 @@ function PortalWindow({ view }: { view: PortalView }) {
       <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-hidden" style={{ ...brand.vars, fontFamily: 'var(--pt-font)', color: 'var(--pt-ink)' }}>
         {road && <RoadPortal view={road} phase={view.phase} brand={brand} record={record} target={target} />}
         {ocean && <OceanPortal view={ocean} phase={view.phase} brand={brand} record={record} target={target} />}
+        {customs && <CustomsPortal view={customs} phase={view.phase} brand={brand} record={record} target={target} />}
         {!view.manual && <PartnerCursor bodyRef={bodyRef} targets={targets} phase={view.phase} kind={view.kind} />}
       </div>
     </motion.section>
   );
 }
 
+/** The address bar's path: the inbox, then the opened request. */
+const PATH: Record<PortalKind, [inbox: string, item: string]> = { road: ['inbox', 'requests'], customs: ['jobs', 'jobs'], ocean: ['quotes', 'quotes'] };
+
 /* --- The strip in the platform's own style: whose screen this is --------------------- */
+
+const DESK: Record<PortalKind, string> = { road: 'dispatch desk', customs: 'clearance desk', ocean: 'booking portal' };
+const OPENS: Record<PortalKind, string> = {
+  road: 'Their dispatcher opens it and checks the load',
+  customs: 'Their broker opens the shipping bill draft and checks it',
+  ocean: 'Their sales desk opens it and prices the lane',
+};
 
 function caption(view: PortalView, record: OutboundRequest): string {
   const who = record.providerName;
-  const desk = view.kind === 'road' ? 'dispatch desk' : 'booking portal';
+  const desk = DESK[view.kind];
   if (view.manual) return `${who}'s ${desk}, as it stands now`;
-  if (view.phase === 'inbox') return `Your request lands in ${who}'s ${desk}`;
-  if (view.phase === 'detail') return view.kind === 'road' ? 'Their dispatcher opens it and checks the load' : 'Their sales desk opens it and prices the lane';
+  if (view.phase === 'inbox') return view.kind === 'customs' ? `The shipping bill draft lands on ${who}'s ${desk}` : `Your request lands in ${who}'s ${desk}`;
+  if (view.phase === 'detail') return OPENS[view.kind];
   if (record.status === 'sent') return 'Still reviewing: their reply will appear in your mission log';
   const verb = record.status === 'declined' ? 'They decline' : record.status === 'quoted' ? 'They send a quote' : 'They accept';
   return `${verb}. The reply flows back to your mission log`;
@@ -143,7 +160,7 @@ function BrowserBar({ host, path }: { host: string; path: string }) {
 
 /* --- The partner's own cursor --------------------------------------------------------- */
 
-const CURSOR_LABEL: Record<PortalKind, string> = { road: 'Dispatcher (simulated)', ocean: 'Sales desk (simulated)' };
+const CURSOR_LABEL: Record<PortalKind, string> = { road: 'Dispatcher (simulated)', customs: 'Broker (simulated)', ocean: 'Sales desk (simulated)' };
 
 /**
  * A second, smaller cursor in the portal's accent colour: the partner's staff, not the

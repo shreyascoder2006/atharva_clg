@@ -1,16 +1,18 @@
 /**
  * Partner portals: what a partner sees in its own system when one of our approved
  * requests arrives. Pure: view models built from the request record, the gate request
- * and the brief. The replay opens one after the transporter and ocean sends.
+ * and the brief. The replay opens one after the transporter, broker and ocean sends.
  *
- * Two kinds, each with fields named after a public API, so a real connector can fill
- * the same screen later:
+ * Three kinds, each with fields named after a public API or an official format, so a
+ * real connector can fill the same screen later:
  * - road: a lorry receipt (LR) per truck. Field names follow a B2B freight manifest API
  *   (Delhivery B2B `POST /v2/manifest`: pickup_location, dropoff_location, d_mode,
  *   invoices[].n_value and .ewaybill, weight in grams, dimensions, GSTINs), and the
  *   tracking steps follow its LR tracking and proof-of-delivery calls.
  * - ocean: a carrier booking request whose events carry DCSA Track & Trace codes, the
  *   standard that carriers' public APIs follow (Maersk's among them).
+ * - customs: the broker's desk with the shipping bill the platform drafted for them to
+ *   check, sign and file on ICEGATE (integrations/shippingBill.ts).
  *
  * The companies are the demo network's fictional providers, and nothing here is sent
  * anywhere: the partner's reply is the simulated transport's.
@@ -21,11 +23,12 @@ import type { OutboundRequest } from './store';
 import { hashSeed } from './transport';
 import type { GateId, Port, ProviderCategory, ShipmentIntent } from './types';
 
-export type PortalKind = 'road' | 'ocean';
+export type PortalKind = 'road' | 'ocean' | 'customs';
 
 /** Which gates open a partner portal, and for which party type. */
 export const PORTAL_GATES: Partial<Record<GateId, { kind: PortalKind; category: ProviderCategory }>> = {
   first_mile: { kind: 'road', category: 'transporter' },
+  export_customs: { kind: 'customs', category: 'customs_broker' },
   ocean: { kind: 'ocean', category: 'shipping_line' },
 };
 
@@ -178,6 +181,52 @@ export function roadView(record: OutboundRequest, request: GateRequest | null, p
     tracking,
     status,
     replyNote: status === 'accepted' || status === 'declined' ? stripSimulated(record.reply?.note) : null,
+  };
+}
+
+/* --- Who the partner is in their own system ----------------------------------------- */
+
+export interface PartnerIdentity {
+  /** The product name in the portal's own header. */
+  product: string;
+  /** Short wordmark text. */
+  wordmark: string;
+  /** Shown in the window's address bar. `.example` is reserved, so it can never be a real site. */
+  host: string;
+  /** The desk the portal is signed in as. */
+  desk: string;
+}
+
+const KNOWN_PARTNERS: Record<string, PartnerIdentity> = {
+  'tr-kathiawar': { product: 'Dispatch Desk', wordmark: 'Kathiawar Haul', host: 'dispatch.kathiawar-haul.example', desk: 'Rajkot dispatch (demo)' },
+  'cb-arvind': { product: 'Clearance Desk', wordmark: 'Arvind Clearing House', host: 'desk.arvind-clearing.example', desk: 'Nhava Sheva export cell (demo)' },
+  'sl-orion': { product: 'Booking Portal', wordmark: 'ORION LINE', host: 'book.orion-line.example', desk: 'Sales desk · Mumbai (demo)' },
+};
+
+const PRODUCT: Record<PortalKind, [product: string, sub: string]> = {
+  road: ['Dispatch Desk', 'dispatch'],
+  customs: ['Clearance Desk', 'desk'],
+  ocean: ['Booking Portal', 'book'],
+};
+
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/\(.*?\)/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** The partner's name, product and (reserved, fictional) host in their own system. */
+export function partnerIdentity(provider: { id: string; name: string; city?: string } | undefined, kind: PortalKind, fallbackName: string): PartnerIdentity {
+  const known = provider && KNOWN_PARTNERS[provider.id];
+  if (known) return known;
+  const name = provider?.name ?? fallbackName;
+  const [product, sub] = PRODUCT[kind];
+  return {
+    product,
+    wordmark: kind === 'ocean' ? name.toUpperCase() : name.replace(/\s+(Co\.|Ltd\.?|Lines?)$/i, ''),
+    host: `${sub}.${slug(name)}.example`,
+    desk: `${provider?.city ?? 'Head office'} desk (demo)`,
   };
 }
 

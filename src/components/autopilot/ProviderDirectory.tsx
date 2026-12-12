@@ -20,6 +20,7 @@ import { Segmented } from '@/components/dash/kit';
 import { CAPABILITY_LABEL, CATEGORY_LABEL, PROVIDERS, type Capability, type Provider } from '@/data/providers';
 import { formatUsd } from '@/lib/format';
 import { primaryBtn, TargetButton, TargetInput } from './fields';
+import { SailingsCard } from './SailingsCard';
 
 export function ProviderDirectory({ category }: { category: ProviderCategory }) {
   const ws = useAutopilot((s) => s.ws);
@@ -84,6 +85,8 @@ export function ProviderDirectory({ category }: { category: ProviderCategory }) 
           })}
         </div>
       </div>
+
+      {(category === 'forwarder' || category === 'shipping_line') && <SailingsCard />}
 
       <div className="mt-3 flex items-baseline justify-between">
         <h2 className="text-[14px] font-semibold text-ink">

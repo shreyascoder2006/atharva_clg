@@ -58,7 +58,7 @@ Open http://localhost:5173.
 | `npm run preview` | Serves the production build locally |
 | `npm run typecheck` | TypeScript only |
 | `npm run lint` | ESLint (typescript-eslint, react-hooks, react-refresh) |
-| `npm test` | Vitest: 139 tests in 12 files (see [Testing](#testing-and-verification)) |
+| `npm test` | Vitest: 167 tests in 14 files (see [Testing](#testing-and-verification)) |
 | `npm run smoke:autopilot` | Playwright run of the Shipment Autopilot against a running dev server (see [docs/autopilot.md](docs/autopilot.md#tests)) |
 | `npm run gen:land` | Regenerates `src/data/land-paths.json` and `src/data/vectors.json` from Natural Earth (dev dependency) |
 | `npm run gen:dots` | Regenerates the original globe's dot matrix |
@@ -260,7 +260,17 @@ Menus support arrow keys and `Esc`, and focus returns to the control that opened
 
 The project grew in phases. The newest changes are first.
 
-### Partner portals in the Autopilot replay (latest)
+### Connectors in the Autopilot replay (latest)
+
+- **The outside systems a shipment touches, shown in the replay.** Each says on screen how real it is (Live API, File import, Official format, Claude, Simulated or Sample data), and the mission summary lists them under **Connectors**. Details and setup: [docs/autopilot.md](docs/autopilot.md#connectors-outside-systems-in-the-replay).
+  - **Invoice from Tally** (compliance): reads a TallyPrime sales-voucher XML export in the browser, UTF-16 or UTF-8. The replay imports a fictional demo voucher; **Upload XML** takes a real one. The invoice then fills the drafts, the e-way bill and the shipping bill.
+  - **Vehicle checks and e-way bill** (after the transporter accepts): three trucks checked on VAHAN (simulated, demo plates, one PUC warning), and the e-way bill's Part A drafted from the invoice; Part B waits for dispatch.
+  - **Customs broker's clearance desk**: a third partner portal. Arvind Clearing House receives the shipping bill draft the platform prepared, grouped as a shipping bill with ICEGATE's port code, and accepts the job; filing stays held while the export licence is open. Filing and SB numbers are simulated: only a licensed broker can file on ICEGATE.
+  - **Sailings from Maersk** (Freight forwarders and Shipping lines tabs): live from Maersk's schedules API when the server has `MAERSK_CONSUMER_KEY`, otherwise sample sailings labelled as samples.
+  - **Carrier email read by Claude**: Orion's space-hold email turned into a booking ref, vessel, dates, three cut-offs and the licence condition; the offline reader takes over without credentials.
+- Two new server routes behind Vite: `/api/maersk/sailings` and `/api/extract-booking`. Keys stay on the server.
+
+### Partner portals in the Autopilot replay
 
 - **The partner's side of a request.** Right after the [Shipment Autopilot](docs/autopilot.md) sends the first-mile transport request and the ocean RFQ, the replay cuts to that partner's own system for a few seconds, then back. Two fictional companies, each with its own look:
   - **Kathiawar Haul Co. · Dispatch Desk** (road): the request lands in the inbox; the dispatcher opens it, sees one lorry-receipt draft per truck, accepts 20 trucks, and the LR numbers and trip status appear.
@@ -405,9 +415,12 @@ src/
   components/sites/         Site-twin building blocks: textures, props, lighting, cutaway
   autopilot/                Shipment Autopilot: parser, planner, compliance rules, matching,
                             the pure script, the engine and the simulated partner network
-                            (see docs/autopilot.md); portals.ts is the partner-side model
-  components/autopilot/     Autopilot panel, chat, approval gate, ghost cursor, summary
-  components/portals/       The two fictional partner portals shown during the replay
+                            (see docs/autopilot.md); portals.ts is the partner-side model;
+                            integrations/ holds the connectors (Tally, VAHAN, e-way bill,
+                            shipping bill, sailings, booking email)
+  components/autopilot/     Autopilot panel, chat, approval gate, ghost cursor, summary,
+                            Tally card, sailings card, connector window
+  components/portals/       The three fictional partner portals shown during the replay
 ```
 
 Design decisions that matter:
@@ -439,8 +452,8 @@ Design decisions that matter:
 | `scripts/gen-*.mjs` | Regenerate the land paths, vectors and globe dots |
 | `scripts/redesign-*.cjs` | Playwright capture, metrics and perf scripts used by the redesign audit |
 | `docs/redesign/` | The Control Tower audit and its before screenshots and metrics |
-| `docs/autopilot.md` | The Shipment Autopilot and its partner portals: how to run it, architecture, safety rules, tests |
-| `server/` | The optional parse route (Claude) behind `/api/parse-requirement`; the key stays on the server |
+| `docs/autopilot.md` | The Shipment Autopilot, its partner portals and connectors: how to run it, architecture, safety rules, tests |
+| `server/` | Optional routes behind Vite: `/api/parse-requirement` and `/api/extract-booking` (Claude), `/api/maersk/sailings` (Maersk); keys stay on the server |
 | `deliverables/` | Logithon 2026 deck (PPTX + PDF), the videos, narration scripts and their sources |
 | `.claude/skills/` | Project skills for Claude Code (Impeccable design, motion graphics, sound effects) |
 | `PLAN.md` | The build plan and its verification log |
@@ -451,7 +464,7 @@ Design decisions that matter:
 npm test
 ```
 
-There are 139 tests in 12 files:
+There are 167 tests in 14 files:
 
 | File | Covers |
 | --- | --- |
@@ -460,14 +473,16 @@ There are 139 tests in 12 files:
 | `src/lib/phase9.test.ts` | Lane templates, partner marketplace |
 | `src/data/ambient.test.ts` | All 26 ambient corridors, their endpoints and watch-list shipments, and every sea lane staying off land at 10 km steps |
 | `src/lib/sun.test.ts` | The subsolar point |
-| `src/autopilot/logic.test.ts` | Autopilot parser, planner, compliance, matching and script (every send follows its approve; the ocean RFQ includes a shipping line; portal steps follow their sends) |
-| `src/autopilot/engine.test.ts` | The engine: gated sends, skip, pause, stop, missing targets, simulated replies, partner portals opening and closing in order |
+| `src/autopilot/logic.test.ts` | Autopilot parser, planner, compliance, matching and script (every send follows its approve; the ocean RFQ includes a shipping line; portal steps follow their sends; the Tally import and connectors sit where they belong) |
+| `src/autopilot/engine.test.ts` | The engine: gated sends, skip, pause, stop, missing targets, simulated replies, partner portals opening and closing in order, sailings, truck checks and the carrier email, and none of them after a skipped gate |
+| `src/autopilot/integrations/integrations.test.ts` | Connectors: the XML reader and UTF-16, Tally amounts and vouchers, VAHAN checks and e-way bill validity, the shipping bill draft and its held filing, the booking email and offline extraction, Maersk and DCSA schedule shapes |
+| `server/connectors.test.ts` | The Maersk and booking-extraction routes with fakes: no key, typed errors, request shape |
 | `src/autopilot/portals.test.ts` | Partner portals: which requests open one, only shared fields shown, B2B lorry-receipt fields, one LR per truck, DCSA events, quote timing |
 | `src/autopilot/parseRequirement.test.ts`, `server/parseRequirement.test.ts` | Both parse paths: the Claude route with typed errors, and the offline fallback |
 | `src/autopilot/voice/commands.test.ts` | Voice commands: one gate at a time, stop needs a yes |
 | `src/collab/model.test.ts` | Partner logins: who may do what in the shared workspace (see [docs/partner-logins.md](docs/partner-logins.md)) |
 
-`npm run typecheck` and `npm run lint` should also pass before a commit. With the dev server running, `npm run smoke:autopilot` plays the Autopilot twice in Chromium and checks the gates, the partner portals and that a skipped gate sends nothing. The `scripts/redesign-*.cjs` scripts re-capture the audit's views and performance numbers with Playwright; `redesign-capture.cjs` fails if it finds overlapping labels.
+`npm run typecheck` and `npm run lint` should also pass before a commit. With the dev server running, `npm run smoke:autopilot` plays the Autopilot twice in Chromium and checks the gates, the partner portals, the connectors and that a skipped gate sends nothing. The `scripts/redesign-*.cjs` scripts re-capture the audit's views and performance numbers with Playwright; `redesign-capture.cjs` fails if it finds overlapping labels.
 
 ## Troubleshooting
 

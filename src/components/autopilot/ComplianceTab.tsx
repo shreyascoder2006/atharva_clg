@@ -16,7 +16,9 @@ import { useAutopilot } from '@/autopilot/store';
 import { T } from '@/autopilot/targets';
 import { Card, Pill } from '@/components/dash/kit';
 import type { Tone } from '@/lib/palette';
+import { invoiceMoney } from '@/autopilot/integrations/tally';
 import { ghostBtn, TargetButton, TargetInput } from './fields';
+import { TallyImport } from './TallyImport';
 
 const RAG_TONE: Record<Rag, Tone> = { red: 'crimson', amber: 'amber', green: 'emerald' };
 const RAG_LABEL: Record<Rag, string> = { red: 'Blocked: dispatch not allowed', amber: 'Open items, nothing blocking', green: 'Ready' };
@@ -56,6 +58,7 @@ export function ComplianceTab() {
 
   const setProfile = (k: keyof typeof ws.profile) => (v: string) => setWs((w) => ({ profile: { ...w.profile, [k]: v } }));
   const p = makePlan(intent, answers);
+  const inv = ws.invoice;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 max-[1180px]:grid-cols-1">
@@ -69,9 +72,11 @@ export function ComplianceTab() {
           </div>
         </Card>
 
+        <TallyImport />
+
         <Card
           title="Draft documents"
-          eyebrow="Generated from the brief. Buyer and invoice value are left for you to complete."
+          eyebrow={inv ? 'Generated from the brief and the Tally invoice.' : 'Generated from the brief. Import the invoice from Tally to fill the buyer and value.'}
           action={
             <TargetButton target={T.compliance.drafts} onPress={() => setWs({ drafted: ['invoice', 'packing'] })} className={ghostBtn}>
               <FileText size={15} /> Generate drafts
@@ -81,13 +86,13 @@ export function ComplianceTab() {
           {ws.drafted.length ? (
             <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
               <DraftDoc
-                title="Commercial invoice (draft)"
+                title={inv ? 'Commercial invoice (from Tally)' : 'Commercial invoice (draft)'}
                 rows={[
                   ['Exporter', `${DEMO_EXPORTER.name}`],
-                  ['Goods', intent.commodity],
-                  ['Quantity', `${p.tonnes.toLocaleString('en-IN')} t`],
-                  ['Buyer', 'To be completed'],
-                  ['Value', 'To be completed'],
+                  inv ? ['Invoice', `${inv.voucherNo} · ${inv.date}`] : ['Goods', intent.commodity],
+                  ['Quantity', inv ? `${inv.lines.reduce((a, l) => a + l.quantity, 0).toLocaleString('en-IN')} ${inv.lines[0]?.unit ?? ''} · ${inv.lines.length} lines` : `${p.tonnes.toLocaleString('en-IN')} t`],
+                  ['Buyer', inv?.buyer ?? 'To be completed'],
+                  ['Value', inv ? `${invoiceMoney(inv, inv.total)} ${inv.currency}` : 'To be completed'],
                   ['Incoterm', answers.incoterm ?? 'To be completed'],
                 ]}
               />

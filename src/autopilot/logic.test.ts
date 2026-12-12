@@ -7,6 +7,7 @@ import { applyAnswers, comparable, localParse, parseQuantity } from './localPars
 import { capacityLine, coverCapacity, match } from './matching';
 import { plan, questions } from './planner';
 import { buildScript, firstUngatedSend } from './script';
+import { T } from './targets';
 import { GATE_IDS, ShipmentIntentSchema } from './types';
 
 describe('localParser', () => {
@@ -153,13 +154,30 @@ describe('script', () => {
     expect(r.filter((x) => x.category === 'forwarder')).toHaveLength(2);
     expect(r.find((x) => x.category === 'shipping_line')?.id).toBe('sl-orion');
   });
-  it('cuts to the partner’s own system right after the transporter and ocean sends', () => {
+  it('cuts to the partner’s own system right after the transporter, broker and ocean sends', () => {
     const at = s.steps.flatMap((x, i) => (x.kind === 'portal' ? [i] : []));
     expect(at.map((i) => s.steps[i])).toEqual([
       { kind: 'portal', gate: 'first_mile', providerId: 'tr-kathiawar', portal: 'road' },
+      { kind: 'portal', gate: 'export_customs', providerId: 'cb-arvind', portal: 'customs' },
       { kind: 'portal', gate: 'ocean', providerId: 'sl-orion', portal: 'ocean' },
     ]);
     for (const i of at) expect(s.steps[i - 1]).toMatchObject({ kind: 'send', gate: (s.steps[i] as { gate: string }).gate });
+  });
+  it('imports the invoice from Tally before the drafts are generated', () => {
+    const tally = s.steps.findIndex((x) => x.kind === 'click' && x.target === T.compliance.tally);
+    const drafts = s.steps.findIndex((x) => x.kind === 'click' && x.target === T.compliance.drafts);
+    expect(tally).toBeGreaterThan(-1);
+    expect(tally).toBeLessThan(drafts);
+  });
+  it('runs the connectors where they belong: checks after the trucks, sailings before the ocean gate, the email after it', () => {
+    const at = (pred: (x: (typeof s.steps)[number]) => boolean) => s.steps.findIndex(pred);
+    const road = at((x) => x.kind === 'connector' && x.id === 'road_checks');
+    const sailings = at((x) => x.kind === 'sailings');
+    const email = at((x) => x.kind === 'connector' && x.id === 'email');
+    expect(s.steps[road - 1]).toMatchObject({ kind: 'portal', gate: 'first_mile' });
+    expect(s.steps[sailings]).toEqual({ kind: 'sailings', from: 'INNSA', to: 'FRLEH' });
+    expect(sailings).toBeLessThan(at((x) => x.kind === 'approve' && x.gate === 'ocean'));
+    expect(s.steps[email - 1]).toMatchObject({ kind: 'portal', gate: 'ocean' });
   });
   it('is deterministic', () => {
     expect(buildScript(GOLDEN_INTENT)).toEqual(s);

@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { liveRequest } from './controller';
-import { AutopilotEngine, type Effects } from './engine';
+import { DEMO_SEED, liveRequest } from './controller';
+import { AutopilotEngine, type Connectors, type Effects } from './engine';
 import { GOLDEN_INTENT } from './golden';
+import { extractOffline } from './integrations/booking';
+import { sampleSailings } from './integrations/sailings';
 import { TargetTimeout, type Registry, type TargetEntry, type TargetHandlers } from './registry';
 import { buildScript, type Script, type Step } from './script';
 import { PACE, useAutopilot } from './store';
+import { T } from './targets';
 import { SimulatedTransport } from './transport';
 
 const effects: Effects = { reducedMotion: () => false, point: () => 400, click: () => {}, reveal: async () => {}, hide: () => {} };
@@ -30,10 +33,10 @@ function fakeRegistry(missing: string[] = []) {
   return { reg, calls };
 }
 
-function engine(script: Script, missing: string[] = [], live = false) {
+function engine(script: Script, missing: string[] = [], live = false, connectors?: Connectors, transportSeed = 42) {
   const { reg, calls } = fakeRegistry(missing);
-  const transport = new SimulatedTransport(42, () => useAutopilot.getState().speed);
-  const e = new AutopilotEngine(script, { registry: reg, transport, effects, timeoutMs: 1000, seed: 1, liveRequest: live ? liveRequest : undefined });
+  const transport = new SimulatedTransport(transportSeed, () => useAutopilot.getState().speed);
+  const e = new AutopilotEngine(script, { registry: reg, transport, effects, timeoutMs: 1000, seed: 1, liveRequest: live ? liveRequest : undefined, connectors });
   return { e, calls, transport };
 }
 
@@ -77,7 +80,7 @@ describe('engine', () => {
     await drive(e);
     await run;
     unsub();
-    expect(seen).toEqual(['road:inbox', 'road:detail', 'road:reply', 'ocean:inbox', 'ocean:detail', 'ocean:reply']);
+    expect(seen).toEqual(['road:inbox', 'road:detail', 'road:reply', 'customs:inbox', 'customs:detail', 'customs:reply', 'ocean:inbox', 'ocean:detail', 'ocean:reply']);
     expect(useAutopilot.getState().portal).toBeNull();
     // The portal sends nothing: still one batch per gate.
     expect(useAutopilot.getState().outbound.filter((o) => o.gate === 'first_mile')).toHaveLength(3);
@@ -91,7 +94,52 @@ describe('engine', () => {
     await drive(e, (g) => (g === 'first_mile' ? 'skip' : 'approve'));
     await run;
     unsub();
-    expect([...kinds]).toEqual(['ocean']);
+    expect([...kinds]).toEqual(['customs', 'ocean']);
+  });
+
+  it('shows the sailings, checks the trucks and reads the carrier’s email, then closes each window', async () => {
+    const seen: string[] = [];
+    const unsub = useAutopilot.subscribe((st, prev) => {
+      if (st.connector && (st.connector.phase !== prev.connector?.phase || st.connector.id !== prev.connector?.id)) seen.push(`${st.connector.id}:${st.connector.phase}`);
+    });
+    const lanes: string[] = [];
+    const connectors: Connectors = {
+      sailings: async (from, to) => (lanes.push(`${from}-${to}`), sampleSailings(from, to, Date.UTC(2026, 11, 12), 'Sample sailings: test')),
+      extract: async (text, hint) => ({ booking: extractOffline(text, hint), source: 'offline', reason: 'test' }),
+    };
+    // The demo's own seed, under which the featured transporter and Orion both reply.
+    const { e, calls, transport } = engine(buildScript(GOLDEN_INTENT), [], false, connectors, DEMO_SEED);
+    // As the controller does: replies update the records the connectors read.
+    transport.onReply((id, p) => useAutopilot.getState().updateOutbound(id, p));
+    const run = e.start();
+    await drive(e);
+    await run;
+    unsub();
+    const s = useAutopilot.getState();
+    expect(lanes).toEqual(['INNSA-FRLEH']);
+    expect(s.ws.sailings?.source).toBe('sample');
+    expect(calls.some((c) => c.id === T.compliance.tally && c.op === 'click')).toBe(true);
+    expect(seen).toEqual(['road_checks:working', 'road_checks:done', 'email:working', 'email:done']);
+    expect(s.connector).toBeNull();
+    expect(s.ws.inbox?.outcome?.booking.cutoffs).toHaveLength(3);
+    expect(s.ws.inbox?.email.body).toMatch(/simulated email from a fictional company/);
+    const lines = s.log.filter((l) => l.kind === 'connector').map((l) => l.text);
+    expect(lines.some((t) => /^VAHAN check \(simulated\)/.test(t))).toBe(true);
+    expect(lines.some((t) => /^E-way bill: Part A drafted/.test(t) && /waits for the export licence/.test(t))).toBe(true);
+    expect(lines.some((t) => /: PUC expires in 6 days/.test(t))).toBe(true);
+    expect(lines.some((t) => /^Email from Orion Meridional Line read offline/.test(t))).toBe(true);
+  });
+
+  it('skips the truck checks and the email when their gates are skipped', async () => {
+    const ids = new Set<string>();
+    const unsub = useAutopilot.subscribe((st) => st.connector && ids.add(st.connector.id));
+    const { e } = engine(buildScript(GOLDEN_INTENT));
+    const run = e.start();
+    await drive(e, (g) => (g === 'first_mile' || g === 'ocean' ? 'skip' : 'approve'));
+    await run;
+    unsub();
+    expect([...ids]).toEqual([]);
+    expect(useAutopilot.getState().ws.inbox).toBeNull();
   });
 
   it('sends nothing for a gate the user skips', async () => {
@@ -134,7 +182,7 @@ describe('engine', () => {
     useAutopilot.getState().setSpeed(1);
     const text = 'a fairly long commodity description';
     const steps: Step[] = [{ kind: 'type', target: 'x', text, label: 'X' }];
-    const { e, calls } = engine({ plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} });
+    const { e, calls } = engine({ intent: GOLDEN_INTENT, plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} });
     const run = e.start();
     await vi.advanceTimersByTimeAsync((400 + 6 * 45) * PACE);
     e.stop();
@@ -154,7 +202,7 @@ describe('engine', () => {
       { kind: 'chapter', stage: 'compliance', title: 'B' },
       { kind: 'click', target: 'there', label: 'There' },
     ];
-    const { e, calls } = engine({ plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} }, ['missing.button']);
+    const { e, calls } = engine({ intent: GOLDEN_INTENT, plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} }, ['missing.button']);
     const run = e.start();
     await vi.advanceTimersByTimeAsync(1500);
     const s = useAutopilot.getState();
@@ -170,7 +218,7 @@ describe('engine', () => {
   it('holds still while paused', async () => {
     useAutopilot.getState().setSpeed(1);
     const steps: Step[] = [{ kind: 'type', target: 'x', text: 'abcdefghijklmnop', label: 'X' }];
-    const { e, calls } = engine({ plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} });
+    const { e, calls } = engine({ intent: GOLDEN_INTENT, plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} });
     const run = e.start();
     await vi.advanceTimersByTimeAsync(500);
     e.pause();

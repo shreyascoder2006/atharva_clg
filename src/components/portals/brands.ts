@@ -6,18 +6,10 @@
  */
 import type { CSSProperties } from 'react';
 
-import type { PortalKind } from '@/autopilot/portals';
+import { partnerIdentity, type PartnerIdentity, type PortalKind } from '@/autopilot/portals';
 import type { Provider } from '@/data/providers';
 
-export interface PortalBrand {
-  /** The product name in the portal's own header. */
-  product: string;
-  /** Short wordmark text. */
-  wordmark: string;
-  /** Shown in the window's address bar. `.example` is reserved, so it can never be a real site. */
-  host: string;
-  /** The desk the portal is signed in as. */
-  desk: string;
+export interface PortalBrand extends PartnerIdentity {
   vars: CSSProperties;
 }
 
@@ -60,28 +52,27 @@ const OCEAN_VARS = {
   '--pt-font': '"Avenir Next", "Segoe UI", ui-sans-serif, system-ui, Helvetica, Arial, sans-serif',
 } as CSSProperties;
 
-const KNOWN: Record<string, Omit<PortalBrand, 'vars'>> = {
-  'tr-kathiawar': { product: 'Dispatch Desk', wordmark: 'Kathiawar Haul', host: 'dispatch.kathiawar-haul.example', desk: 'Rajkot dispatch (demo)' },
-  'sl-orion': { product: 'Booking Portal', wordmark: 'ORION LINE', host: 'book.orion-line.example', desk: 'Sales desk · Mumbai (demo)' },
-};
+/** A broker's clearance desk: paper-white, slate ink, a plum header and teal "filed" marks. */
+const CUSTOMS_VARS = {
+  '--pt-bg': '#f6f5f8',
+  '--pt-panel': '#ffffff',
+  '--pt-ink': '#221d2b',
+  '--pt-muted': '#625a6e',
+  '--pt-line': '#e4e0ea',
+  '--pt-nav': '#3b2350',
+  '--pt-nav-ink': '#efe7f6',
+  '--pt-primary': '#6b3f8f',
+  '--pt-primary-ink': '#ffffff',
+  '--pt-accent': '#1f8a7a',
+  '--pt-accent-soft': '#dcf1ed',
+  '--pt-ok-soft': '#dcf1ed',
+  '--pt-danger': '#a8402f',
+  '--pt-danger-soft': '#f7e2dd',
+  '--pt-font': '"IBM Plex Sans", "Segoe UI", ui-sans-serif, system-ui, Arial, sans-serif',
+} as CSSProperties;
 
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/\(.*?\)/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+const VARS: Record<PortalKind, CSSProperties> = { road: ROAD_VARS, ocean: OCEAN_VARS, customs: CUSTOMS_VARS };
 
 export function brandFor(provider: Pick<Provider, 'id' | 'name' | 'city'> | undefined, kind: PortalKind, fallbackName: string): PortalBrand {
-  const vars = kind === 'road' ? ROAD_VARS : OCEAN_VARS;
-  const known = provider && KNOWN[provider.id];
-  if (known) return { ...known, vars };
-  const name = provider?.name ?? fallbackName;
-  return {
-    product: kind === 'road' ? 'Dispatch Desk' : 'Booking Portal',
-    wordmark: kind === 'road' ? name.replace(/\s+(Co\.|Ltd\.?|Lines?)$/i, '') : name.toUpperCase(),
-    host: `${kind === 'road' ? 'dispatch' : 'book'}.${slug(name)}.example`,
-    desk: `${provider?.city ?? 'Head office'} desk (demo)`,
-    vars,
-  };
+  return { ...partnerIdentity(provider, kind, fallbackName), vars: VARS[kind] };
 }

@@ -13,6 +13,7 @@ import { HS_HINT } from './localParser';
 import { capacityLine, coverCapacity, match, type MatchQuery } from './matching';
 import { describeUnits, plan as makePlan } from './planner';
 import { featuredRecipient, PORTAL_GATES, type PortalKind } from './portals';
+import type { ConnectorId } from './store';
 import { T } from './targets';
 import type { Answers, GateId, Plan, ProviderCategory, ShipmentIntent, StageId } from './types';
 
@@ -53,9 +54,15 @@ export type Step =
   | { kind: 'approve'; gate: GateId; request: GateRequest }
   | { kind: 'send'; gate: GateId; request: GateRequest }
   /** Cut to the partner's own system as the request lands there (no-op if nothing was sent). */
-  | { kind: 'portal'; gate: GateId; providerId: string; portal: PortalKind };
+  | { kind: 'portal'; gate: GateId; providerId: string; portal: PortalKind }
+  /** Fetch the carrier's sailings for the lane (live, or labelled samples) and show them. */
+  | { kind: 'sailings'; from: string; to: string }
+  /** A connector at work after a gate's replies: checks before the trucks roll, or reading a partner's email. No-op if nothing came back. */
+  | { kind: 'connector'; id: ConnectorId; gate: GateId };
 
 export interface Script {
+  /** The brief the script was built from, with the answers applied. */
+  intent: ShipmentIntent;
   plan: Plan;
   steps: Step[];
   requests: Partial<Record<GateId, GateRequest>>;
@@ -142,6 +149,8 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
   steps.push({ kind: 'type', target: T.compliance.gstin, text: DEMO_EXPORTER.gstin, label: 'GSTIN' });
   steps.push({ kind: 'type', target: T.compliance.adCode, text: DEMO_EXPORTER.adCode, label: 'AD code' });
   steps.push({ kind: 'type', target: T.compliance.lut, text: DEMO_EXPORTER.lut, label: 'LUT' });
+  steps.push({ kind: 'click', target: T.compliance.tally, label: 'Import invoice from Tally' });
+  steps.push({ kind: 'narrate', text: 'Invoice imported from Tally: items, quantities and value are entered once, not typed again. The value goes only to the partners who need it.' });
   steps.push({ kind: 'click', target: T.compliance.drafts, label: 'Generate invoice & packing list drafts' });
   steps.push({ kind: 'scroll', target: T.compliance.summary });
   steps.push({
@@ -185,6 +194,7 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
       licenceFlag: report.licenceFlag,
       costRange: range(cover.allocations.map((a) => ({ id: a.provider.id, n: a.units })), 'per truck, indicative demo range'),
     });
+    steps.push({ kind: 'connector', id: 'road_checks', gate: 'first_mile' });
   }
 
   /* 4 · Export customs --------------------------------------------------------------- */
@@ -233,6 +243,7 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
       need(controlled ? caps : caps.filter((c) => c !== 'restricted_cargo'));
       pick(here.map((m) => m.provider.id));
     }
+    if (pol?.locode && pod?.locode) steps.push({ kind: 'sailings', from: pol.locode, to: pod.locode });
     const lines = top.filter((m) => m.provider.category === 'shipping_line').length;
     const asked = lines === 1 && top.length > 1 ? `The ${top.length - lines} best forwarder${top.length - lines === 1 ? '' : 's'} and the best shipping line` : `Top ${top.length} by score`;
     steps.push({ kind: 'narrate', text: `${asked} for ${lane}. Replies will be ranked on cost, speed, carbon and reliability.` });
@@ -254,6 +265,7 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
       licenceFlag: report.licenceFlag,
       costRange: range(top.map((m) => ({ id: m.provider.id, n: Math.max(1, trucks) })), `${oog ? 'shipment' : 'per container'}, across the three, indicative demo range`),
     });
+    if (lines) steps.push({ kind: 'connector', id: 'email', gate: 'ocean' });
   }
 
   /* 6 · Destination ------------------------------------------------------------------ */
@@ -353,7 +365,7 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
   });
   steps.push({ kind: 'internal', target: T.summary.open, label: 'Mission summary' });
 
-  return { plan, steps, requests };
+  return { intent, plan, steps, requests };
 }
 
 /** Every send must follow an approve with the same gate. Returns the offending index, or -1. */

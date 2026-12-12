@@ -9,10 +9,15 @@
  * - Pausing is honoured between every keystroke and every move; Stop aborts mid-step.
  * - A target that does not appear in time pauses the run with Retry / Skip / Stop.
  */
+import { extractOffline } from './integrations/booking';
+import type { ExtractOutcome } from './integrations/clients';
+import { carrierEmailFor, roadChecksFor } from './integrations/connectorData';
+import { sailingDay, sampleSailings, type SailingsResult } from './integrations/sailings';
 import { Aborted, TargetTimeout, type Registry, type TargetEntry } from './registry';
-import { portalFor } from './portals';
+import { portalFor, type PortalKind } from './portals';
 import type { GateRequest, Script, Step } from './script';
 import { PACE, useAutopilot, type PauseReason, type PortalPhase } from './store';
+import { T } from './targets';
 import { rng, type RequestTransport } from './transport';
 import type { GateId } from './types';
 
@@ -46,7 +51,28 @@ export interface EngineOptions {
   seed?: number;
   /** Build the request a gate shows, e.g. from the user's edited selection. */
   liveRequest?: (r: GateRequest) => GateRequest;
+  /** The server-backed connectors. Defaults to labelled samples and offline extraction. */
+  connectors?: Connectors;
 }
+
+/** Calls that reach outside the browser. Neither sends anything to a partner. */
+export interface Connectors {
+  /** The carrier's published sailings for a lane, or labelled samples. Never rejects. */
+  sailings(from: string, to: string): Promise<SailingsResult>;
+  /** Read a partner's email into fields. Never rejects. */
+  extract(text: string, carrierHint: string | null): Promise<ExtractOutcome>;
+}
+
+export const offlineConnectors: Connectors = {
+  sailings: async (from, to) => sampleSailings(from, to, Date.now(), 'Sample sailings: live schedules are not used in this run'),
+  extract: async (text, hint) => ({ booking: extractOffline(text, hint), source: 'offline', reason: 'Read offline in this run' }),
+};
+
+const PORTAL_LINE: Record<PortalKind, string> = {
+  road: 'the request lands in their dispatch desk.',
+  customs: 'the shipping bill draft lands on their clearance desk.',
+  ocean: 'the request lands in their booking portal.',
+};
 
 const TYPE_MIN = 25;
 const TYPE_MAX = 45;
@@ -301,6 +327,109 @@ export class AutopilotEngine {
         return;
       case 'portal':
         return this.portal(step, signal);
+      case 'sailings':
+        return this.sailings(step, signal);
+      case 'connector':
+        return step.id === 'road_checks' ? this.roadChecks(step, signal) : this.email(step, signal);
+    }
+  }
+
+  /** Resolve with `p`, or reject as soon as the run or step is aborted. */
+  private until<V>(p: Promise<V>, signal: AbortSignal): Promise<V> {
+    return new Promise<V>((resolve, reject) => {
+      if (signal.aborted) return reject(new Aborted());
+      const onAbort = () => reject(new Aborted());
+      signal.addEventListener('abort', onAbort, { once: true });
+      p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+    });
+  }
+
+  private get connectors() {
+    return this.o.connectors ?? offlineConnectors;
+  }
+
+  /** Look up the carrier's sailings for the lane and point at them. Read-only: nothing is booked. */
+  private async sailings(step: Extract<Step, { kind: 'sailings' }>, signal: AbortSignal) {
+    this.s.setWs({ sailingsLoading: true });
+    let result: SailingsResult;
+    try {
+      result = await this.until(
+        this.connectors.sailings(step.from, step.to).catch(() => sampleSailings(step.from, step.to, Date.now(), 'Sample sailings: the schedules lookup failed')),
+        signal,
+      );
+    } finally {
+      this.s.setWs({ sailingsLoading: false });
+    }
+    this.s.setWs({ sailings: result });
+    await this.target(T.partners.sailings, 'Sailings', signal);
+    const first = result.sailings[0];
+    const next = first ? `; next ${first.vessel} ${first.voyage}, ETD ${sailingDay(first.etd)}, ${first.transitDays} days` : '';
+    this.s.log_(
+      'connector',
+      result.source === 'live'
+        ? `Maersk schedules: ${result.sailings.length} sailing${result.sailings.length === 1 ? '' : 's'} ${step.from} → ${step.to}${next}.`
+        : `${result.note}. ${result.sailings.length} sample sailings shown, labelled as samples${next}.`,
+    );
+    await this.sleep(this.scaled(1600), signal);
+  }
+
+  /**
+   * Once a transporter accepts: check its trucks (VAHAN, simulated) and draft the e-way
+   * bill from the imported invoice. Does nothing if no transporter accepted.
+   */
+  private async roadChecks(step: Extract<Step, { kind: 'connector' }>, signal: AbortSignal) {
+    const out = this.s.outbound.filter((o) => o.gate === step.gate && o.category === 'transporter' && (o.status === 'accepted' || o.status === 'quoted'));
+    const record = out.find((o) => o.providerId === this.script.requests[step.gate]?.recipients[0]?.id) ?? out[0];
+    if (!record) return;
+    const licenceHeld = !!(this.approvedRequests.get(step.gate) ?? this.script.requests[step.gate])?.licenceFlag;
+    const { vehicles, eway } = roadChecksFor(record, this.script.intent, this.s.ws.invoice, licenceHeld);
+    await this.connectorWindow({ id: 'road_checks', requestId: record.id, licenceHeld }, signal, () => {
+      const warns = vehicles.flatMap((v) => v.checks.filter((c) => c.state !== 'ok').map((c) => `${v.plate}: ${c.label} ${c.value.charAt(0).toLowerCase()}${c.value.slice(1)}`));
+      this.s.log_('connector', `VAHAN check (simulated) on ${vehicles.length} of ${record.providerName}'s trucks: ${warns.length ? `${warns.length} to watch: ${warns.join('; ')}` : 'all valid'}.`);
+      this.s.log_(
+        'connector',
+        `E-way bill: Part A drafted${this.s.ws.invoice ? ' from the Tally invoice' : ''}${eway.km ? `, ${eway.km} km, valid ${eway.validityDays} day${eway.validityDays === 1 ? '' : 's'}` : ''}. ${eway.heldReason ?? (eway.number ? `Generated ${eway.number} (simulated).` : '')}`.trim(),
+      );
+    });
+  }
+
+  /** Read the carrier's space-hold email into booking fields: ref, vessel, cut-offs. */
+  private async email(step: Extract<Step, { kind: 'connector' }>, signal: AbortSignal) {
+    const record = this.s.outbound.find((o) => o.gate === step.gate && o.category === 'shipping_line' && o.status === 'quoted');
+    if (!record) return;
+    const request = this.approvedRequests.get(step.gate) ?? this.script.requests[step.gate] ?? null;
+    const email = carrierEmailFor(record, request, this.script.intent);
+    this.s.setWs({ inbox: { requestId: record.id, email, outcome: null } });
+    await this.connectorWindow({ id: 'email', requestId: record.id, licenceHeld: !!request?.licenceFlag }, signal, async () => {
+      const outcome = await this.until(
+        this.connectors.extract(`Subject: ${email.subject}\nFrom: ${email.from}\n\n${email.body}`, record.providerName).catch(
+          (): ExtractOutcome => ({ booking: extractOffline(email.body, record.providerName), source: 'offline', reason: 'The extraction failed' }),
+        ),
+        signal,
+      );
+      this.s.setWs({ inbox: { requestId: record.id, email, outcome } });
+      const b = outcome.booking;
+      this.s.log_(
+        'connector',
+        `Email from ${record.providerName} read ${outcome.source === 'claude' ? 'by Claude' : 'offline'}: ${b.bookingRef ?? 'no ref'}, ${b.vessel ?? 'vessel to be confirmed'}${b.etd ? `, ETD ${b.etd}` : ''}, ${b.cutoffs.length} cut-off${b.cutoffs.length === 1 ? '' : 's'} added to the plan.`,
+      );
+    });
+  }
+
+  /** Show a connector window: working while `work` runs, then the result, then close it. */
+  private async connectorWindow(c: { id: 'road_checks' | 'email'; requestId: string; licenceHeld: boolean }, signal: AbortSignal, work: () => void | Promise<void>) {
+    this.o.effects.hide();
+    try {
+      this.s.setConnector({ ...c, phase: 'working', manual: false });
+      await this.sleep(this.scaled(1400), signal);
+      await this.checkpoint();
+      await work();
+      this.s.setConnector({ ...c, phase: 'done', manual: false });
+      await this.sleep(this.scaled(2800), signal);
+      await this.o.effects.settle?.(signal);
+    } finally {
+      const now = this.s.connector;
+      if (now && !now.manual && now.requestId === c.requestId) this.s.setConnector(null);
     }
   }
 
@@ -321,7 +450,7 @@ export class AutopilotEngine {
     this.o.effects.hide();
     try {
       view('inbox');
-      this.s.log_('narrate', step.portal === 'road' ? `Over to ${who}: the request lands in their dispatch desk.` : `Over to ${who}: the request lands in their booking portal.`);
+      this.s.log_('narrate', `Over to ${who}: ${PORTAL_LINE[step.portal]}`);
       await this.sleep(this.scaled(1500), signal);
       await this.o.effects.settle?.(signal);
       await this.checkpoint();

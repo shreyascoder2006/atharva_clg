@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
-import { CheckCircle2, CircleAlert, Flag, MessageSquareReply, MousePointer2, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import { Cable, CheckCircle2, CircleAlert, Flag, MessageSquareReply, MousePointer2, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
 
 import { useAutopilot, type LogKind } from '@/autopilot/store';
@@ -16,6 +16,7 @@ const ICON: Record<LogKind, { Icon: typeof Send; cls: string }> = {
   gate: { Icon: ShieldCheck, cls: 'text-amber' },
   send: { Icon: Send, cls: 'text-emerald' },
   reply: { Icon: MessageSquareReply, cls: 'text-sky' },
+  connector: { Icon: Cable, cls: 'text-cobalt' },
   warn: { Icon: CircleAlert, cls: 'text-crimson' },
   done: { Icon: CheckCircle2, cls: 'text-emerald' },
 };

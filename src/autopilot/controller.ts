@@ -3,7 +3,8 @@
  * transport and the engine, and gives the engine its on-screen effects.
  */
 import { PROVIDER_BY_ID } from '@/data/providers';
-import { AutopilotEngine, type Effects } from './engine';
+import { AutopilotEngine, type Connectors, type Effects } from './engine';
+import { extractBooking, loadSailings } from './integrations/clients';
 import { coverCapacity, scoreProvider } from './matching';
 import { registry, type TargetEntry } from './registry';
 import { buildScript, type GateRequest, type Script } from './script';
@@ -76,6 +77,12 @@ const domEffects: Effects = {
   settle,
 };
 
+/** The server-backed connectors: live where a key is set, labelled fallbacks otherwise. */
+const liveConnectors: Connectors = {
+  sailings: (from, to) => loadSailings(from, to),
+  extract: (text, hint) => extractBooking(text, hint),
+};
+
 /** The gate shows what will actually be sent: if the user edited the selection, use it. */
 export function liveRequest(scripted: GateRequest): GateRequest {
   // Only providers of the party types this gate is for, whatever else is selected.
@@ -114,7 +121,7 @@ export function startRun(seed = DEMO_SEED): boolean {
     const per = o && PROVIDER_BY_ID[o.providerId]?.price.per;
     if (o) st.log_('reply', `${o.providerName}: ${patch.status}${patch.reply?.priceUsd ? ` · $${patch.reply.priceUsd.toLocaleString('en-US')} per ${per}` : ''} (simulated)`);
   });
-  const engine = new AutopilotEngine(script, { registry, transport, effects: domEffects, seed, liveRequest });
+  const engine = new AutopilotEngine(script, { registry, transport, effects: domEffects, seed, liveRequest, connectors: liveConnectors });
   current = { engine, transport, script };
   void engine.start();
   return true;

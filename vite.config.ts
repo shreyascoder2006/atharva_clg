@@ -5,11 +5,14 @@ import { fileURLToPath, URL } from 'node:url';
 import type { Plugin } from 'vite';
 
 import { collabMiddleware, createCollabHub } from './server/collab';
+import { extractBookingMiddleware } from './server/extractBooking';
+import { maerskMiddleware } from './server/maersk';
 import { parseRequirementMiddleware } from './server/parseRequirement';
 
 /**
  * The app's small server, on the dev and preview servers:
- * POST /api/parse-requirement (the Claude key never reaches the browser) and
+ * POST /api/parse-requirement and POST /api/extract-booking (the Claude key never reaches
+ * the browser), GET /api/maersk/sailings (the Maersk key stays here too) and
  * /api/collab/* (the shared workspace every company's window talks to).
  */
 function autopilotApi(): Plugin {
@@ -19,10 +22,14 @@ function autopilotApi(): Plugin {
     name: 'autopilot-api',
     configureServer(server) {
       server.middlewares.use(parseRequirementMiddleware());
+      server.middlewares.use(extractBookingMiddleware());
+      server.middlewares.use(maerskMiddleware());
       server.middlewares.use(collabMiddleware(hub));
     },
     configurePreviewServer(server) {
       server.middlewares.use(parseRequirementMiddleware());
+      server.middlewares.use(extractBookingMiddleware());
+      server.middlewares.use(maerskMiddleware());
       server.middlewares.use(collabMiddleware(hub));
     },
   };
