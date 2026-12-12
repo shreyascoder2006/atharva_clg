@@ -239,7 +239,9 @@ export class AutopilotEngine {
     const entry = await this.o.registry.waitFor(id, this.o.timeoutMs ?? 8000, signal);
     await this.o.effects.reveal(entry.el, signal);
     await this.checkpoint();
-    const ms = this.o.effects.reducedMotion() ? 0 : this.o.effects.point(entry, label);
+    // The cursor is the demo itself, so it shows and travels even when the system asks
+    // for reduced motion; only the page's own decorative animation is switched off.
+    const ms = this.o.effects.point(entry, label);
     await this.sleep(this.scaled(ms), signal);
     await this.checkpoint();
     // The element may have been replaced while the cursor travelled.
