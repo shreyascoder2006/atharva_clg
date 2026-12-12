@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Batch } from '../batch';
 import { BoxGeometry, Color, Group, InstancedMesh, MeshStandardMaterial, Object3D, RepeatWrapping } from 'three';
 
 import { containerSides } from '@/components/sites/textures';
@@ -116,6 +117,7 @@ function Rtg({ z, x0, x1, phase, period }: { z: number; x0: number; x1: number; 
   });
   return (
     <group ref={ref} position={[x0, QUAY_Y, 0]}>
+      <Batch>
       {[zs, zl].map((zz) => (
         <group key={zz}>
           {[-3.6, 3.6].map((x) => (
@@ -144,6 +146,7 @@ function Rtg({ z, x0, x1, phase, period }: { z: number; x0: number; x1: number; 
       <mesh material={rtgMats.white} position={[0, 4.2, zl + 1.4]} castShadow>
         <boxGeometry args={[4.5, 2.4, 1.6]} />
       </mesh>
+      </Batch>
       <group ref={trolley}>
         <mesh material={rtgMats.white} position={[0, H + 1.8, 0]} castShadow>
           <boxGeometry args={[6.8, 1.4, 3.6]} />

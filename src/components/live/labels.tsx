@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { AdditiveBlending, Color, DoubleSide, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from 'three';
 
@@ -49,7 +49,7 @@ export function LabelLayer({ labels }: { labels: LiveLabel[] }) {
         >
           <div className="flex -translate-x-1/2 -translate-y-full flex-col items-center">
             <div
-              className="max-w-[260px] rounded-lg border border-white/10 bg-[rgb(10_14_26/0.82)] py-1.5 pr-2.5 pl-2 shadow-[0_8px_24px_rgb(0_0_0/0.35)] backdrop-blur-md"
+              className="max-w-[260px] rounded-lg border border-white/10 bg-[rgb(10_14_26/0.9)] py-1.5 pr-2.5 pl-2 shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
               style={{ borderLeft: `3px solid ${TONE_HEX[l.tone]}` }}
             >
               <div className="text-[12px] leading-tight font-semibold whitespace-nowrap text-white">{l.title}</div>
@@ -151,10 +151,12 @@ export function LabelProjector({ labels }: { labels: LiveLabel[] }) {
 
 /** Pulsing rings on the ground around labelled hazards. */
 export function GroundRings({ labels }: { labels: LiveLabel[] }) {
-  const rings = labels.filter((l) => l.ring);
+  // Keyed on the labels, not on a fresh filtered array, so a re-render makes no new materials.
+  const rings = useMemo(() => labels.filter((l) => l.ring), [labels]);
   const refs = useRef<(Mesh | null)[]>([]);
   const geo = useMemo(() => new RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), []);
   const mats = useMemo(() => rings.map((l) => new MeshBasicMaterial({ color: new Color(TONE_HEX[l.tone]).multiplyScalar(1.6), transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false, blending: AdditiveBlending, fog: false })), [rings]);
+  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats]);
   useFrame(({ clock }) => {
     rings.forEach((l, i) => {
       const m = refs.current[i];

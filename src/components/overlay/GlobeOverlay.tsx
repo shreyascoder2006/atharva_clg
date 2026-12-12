@@ -87,6 +87,7 @@ function LiveTag({ view }: { view: LiveView }) {
   return (
     <div ref={ref} className="transition-opacity duration-150">
       <button
+        data-live-id={view.id}
         onClick={() => enter(view.id)}
         className="glass pointer-events-auto flex -translate-x-1/2 translate-y-2 items-center gap-2 rounded-full py-1 pr-1 pl-2 whitespace-nowrap transition-colors hover:bg-[var(--hud-raised-hover)]"
         title={`Open the live view of ${view.name}`}

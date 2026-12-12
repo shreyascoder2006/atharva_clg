@@ -3,11 +3,16 @@
  * so it stays free of three.js: the loading screen is up the moment a view is opened,
  * before its code has even arrived.
  */
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { create } from 'zustand';
 import { ArrowLeft, Gauge, RotateCcw, TriangleAlert } from 'lucide-react';
 
+import { PLACES_REAL } from '@/data/livePlaces';
 import { LIVE_BY_ID } from '@/data/liveViews';
 import { useShipment } from '@/store/shipment';
+import { EASE_OUT } from './ease';
+import { BlurText, KenBurns, ShinyText } from './fx';
 import { gpuName, QUALITY, useLiveGfx } from './gfx';
 
 export type LivePhase = 'code' | 'scene' | 'shaders' | 'first' | 'ready';
@@ -22,13 +27,40 @@ const ORDER: LivePhase[] = ['code', 'scene', 'shaders', 'first', 'ready'];
 
 const FRAME = 'fixed inset-y-0 right-0 left-[var(--rail)] z-[61] transition-[left] duration-300';
 
-/** Full-screen loading card over the live view's area, with the steps it is on. */
+/** Which loading step the open live view is on; null once it is drawing (or failed). */
+const useLoadingPhase = create<{ phase: LivePhase | null }>(() => ({ phase: null }));
+
+/**
+ * Says the live view is loading, and at which step. Rendered by whichever part is loading
+ * (the code, the build, the canvas); the screen itself is one persistent `LiveLoadingScreen`,
+ * so the photos and titles carry on across those hand-overs instead of starting again.
+ * Layout effects: the old reporter clears before the new one sets, in the same commit.
+ */
 export function LiveLoading({ phase = 'code' }: { phase?: LivePhase }) {
+  useLayoutEffect(() => {
+    useLoadingPhase.setState({ phase });
+  }, [phase]);
+  useLayoutEffect(() => () => useLoadingPhase.setState({ phase: null }), []);
+  return null;
+}
+
+/** The loading screen, mounted once by the app; fades out into the scene when it draws. */
+export function LiveLoadingScreen() {
   const id = useShipment((s) => s.live);
+  const phase = useLoadingPhase((s) => s.phase);
+  return <AnimatePresence>{id && phase && <LoadingCard key={id} id={id} phase={phase} />}</AnimatePresence>;
+}
+
+/**
+ * Full-screen loading over the live view's area: photographs of the real place drifting
+ * behind, and a card with the steps it is on, so the wait shows where you are going.
+ */
+function LoadingCard({ id, phase }: { id: string; phase: LivePhase }) {
   const exit = useShipment((s) => s.exitLive);
   const quality = useLiveGfx((s) => s.quality);
   const pick = useLiveGfx((s) => s.pick);
-  const view = id ? LIVE_BY_ID[id] : null;
+  const view = LIVE_BY_ID[id];
+  const place = PLACES_REAL[id];
   // After a while, offer the lighter graphics level in case this GPU is struggling.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -39,26 +71,52 @@ export function LiveLoading({ phase = 'code' }: { phase?: LivePhase }) {
   const at = ORDER.indexOf(phase);
   const road = view.kind === 'road';
   return (
-    <div className={`${FRAME} flex items-center justify-center bg-[radial-gradient(120%_90%_at_50%_0%,#13213b_0%,#070b15_60%)]`} role="status" aria-live="polite">
+    <motion.div
+      className={`${FRAME} overflow-hidden bg-[radial-gradient(120%_90%_at_50%_0%,#13213b_0%,#070b15_60%)]`}
+      role="status"
+      aria-live="polite"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, pointerEvents: 'none' }}
+      transition={{ duration: 0.55, ease: 'easeInOut' }}
+    >
+      {place && <KenBurns photos={place.photos} />}
+      {/* Scrim: the photo reads, the card stays legible. */}
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgb(5_7_13/0.92)_0%,rgb(5_7_13/0.72)_38%,rgb(5_7_13/0.15)_75%),linear-gradient(0deg,rgb(5_7_13/0.85)_0%,transparent_45%)]" />
       <button
         onClick={exit}
         className="absolute top-4 left-4 flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[rgb(20_26_42/0.9)]"
       >
         <ArrowLeft size={15} aria-hidden /> Back <kbd className="ml-1 rounded-md bg-white/10 px-1.5 py-px font-mono text-[10.5px] text-white/60">Esc</kbd>
       </button>
-      <div className="w-[380px] max-w-[calc(100%-32px)]">
+      <motion.div
+        className="absolute bottom-[12%] left-[6%] w-[420px] max-w-[calc(100%-32px)] max-md:left-4"
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: EASE_OUT }}
+      >
         <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#e8b54a] uppercase">
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e8b54a]" /> Opening live view {view.code && <span className="text-white/45">· {view.code}</span>}
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e8b54a]" /> <ShinyText>Opening live view</ShinyText> {view.code && <span className="text-white/45">· {view.code}</span>}
         </div>
-        <div className="mt-1 text-[22px] leading-tight font-semibold text-white">{view.name}</div>
-        <div className="text-[13px] text-white/55">{view.sub}</div>
+        <BlurText text={view.name} className="mt-1.5 block text-[34px] leading-[1.05] font-semibold tracking-tight text-white max-md:text-[26px]" delay={0.1} />
+        <div className="mt-1 text-[13.5px] text-white/60">{view.sub}</div>
+        {place && (
+          <motion.p
+            className="mt-3 text-[13px] leading-relaxed text-white/75"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.45, duration: 0.6 }}
+          >
+            {place.blurb}
+          </motion.p>
+        )}
         <ol className="mt-5 space-y-2.5">
           {STEPS.map((s, i) => {
             const state = i < at ? 'done' : i === at ? 'now' : 'todo';
             return (
-              <li key={s.phase} className={`flex items-center gap-2.5 text-[13px] ${state === 'todo' ? 'text-white/35' : 'text-white/85'}`}>
+              <li key={s.phase} className={`flex items-center gap-2.5 text-[13px] transition-colors duration-300 ${state === 'todo' ? 'text-white/35' : 'text-white/85'}`}>
                 <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-300 ${
                     state === 'done' ? 'border-[#e8b54a] bg-[#e8b54a]' : state === 'now' ? 'animate-spin border-[#e8b54a] border-t-transparent' : 'border-white/20'
                   }`}
                   aria-hidden
@@ -71,7 +129,12 @@ export function LiveLoading({ phase = 'code' }: { phase?: LivePhase }) {
           })}
         </ol>
         <div className="mt-5 h-1 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-[#e8b54a] transition-[width] duration-500" style={{ width: `${Math.max(8, (at / (ORDER.length - 1)) * 100)}%` }} />
+          <motion.div
+            className="h-full origin-left rounded-full bg-[linear-gradient(90deg,#e8b54a,#f6d98f)]"
+            initial={false}
+            animate={{ scaleX: Math.max(0.08, at / (ORDER.length - 1)) }}
+            transition={{ duration: 0.6, ease: EASE_OUT }}
+          />
         </div>
         <p className="mt-3 font-mono text-[10.5px] text-white/40">
           {QUALITY[quality].label} graphics{gpuName() && ` · ${gpuName()}`}
@@ -84,8 +147,9 @@ export function LiveLoading({ phase = 'code' }: { phase?: LivePhase }) {
             <Gauge size={13} aria-hidden /> Taking a while? Use Fast graphics
           </button>
         )}
-      </div>
-    </div>
+      </motion.div>
+      {place && <p className="absolute right-4 bottom-3 font-mono text-[10px] text-white/45">Photos of the real {road ? 'road' : 'port'} · Wikimedia Commons</p>}
+    </motion.div>
   );
 }
 

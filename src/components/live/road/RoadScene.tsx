@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Batch } from '../batch';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -550,7 +551,7 @@ function Traffic({ b, lamps, wet, incident, truckHeavy, hero }: { b: RoadBuild; 
  * Roadside: the toll plaza, gantry signs, pylons, the police hold, report props
  * ---------------------------------------------------------------------------------------- */
 
-function TollPlaza({ b, lamps }: { b: RoadBuild; lamps: number }) {
+function TollPlaza({ b, lamps, name }: { b: RoadBuild; lamps: number; name: string }) {
   const p = b.path.at(b.sToll, 0, new Vector3());
   const yaw = b.path.heading(b.sToll);
   const m = useMemo(
@@ -567,11 +568,13 @@ function TollPlaza({ b, lamps }: { b: RoadBuild; lamps: number }) {
   useEffect(() => {
     m.roof.emissiveIntensity = lamps * 0.9;
   }, [lamps, m]);
-  const sign = useMemo(() => lettering('KHALAPUR TOLL PLAZA · FASTag', '#ffffff', 2048, 160), []);
+  // The plaza's real name: Khalapur on the expressway, Karjan on NH-48.
+  const sign = useMemo(() => lettering(`${name.toUpperCase()} · FASTag`, '#ffffff', 2048, 160), [name]);
   const islands: number[] = [];
   for (const side of [0, 1] as const) for (let l = 0; l <= LANES; l++) islands.push(side === 0 ? -W / 2 + SHOULDER + l * LANE : W / 2 - SHOULDER - l * LANE);
   return (
     <group position={p} rotation={[0, yaw, 0]}>
+      <Batch>
       <mesh material={m.roof} position={[0, 7.6, 0]} castShadow receiveShadow>
         <boxGeometry args={[22, 0.9, W + 12]} />
       </mesh>
@@ -601,6 +604,7 @@ function TollPlaza({ b, lamps }: { b: RoadBuild; lamps: number }) {
           </mesh>
         </group>
       ))}
+      </Batch>
     </group>
   );
 }
@@ -615,6 +619,7 @@ function Gantry({ b, s, side, text }: { b: RoadBuild; s: number; side: 0 | 1; te
   const dx = side === 0 ? -0.32 : 0.32;
   return (
     <group position={p} rotation={[0, yaw, 0]}>
+      <Batch>
       <mesh position={[0, 4, z0 + (side === 0 ? -1.2 : 1.2)]}>
         <cylinderGeometry args={[0.32, 0.38, 8, 10]} />
         <meshStandardMaterial color="#aab0b4" metalness={0.7} roughness={0.35} />
@@ -635,6 +640,7 @@ function Gantry({ b, s, side, text }: { b: RoadBuild; s: number; side: 0 | 1; te
         <planeGeometry args={[12.4, 1.2]} />
         <meshBasicMaterial map={tex} transparent toneMapped={false} />
       </mesh>
+      </Batch>
     </group>
   );
 }
@@ -686,7 +692,7 @@ function Pylons({ b }: { b: RoadBuild }) {
     return out;
   }, [towers]);
   return (
-    <group>
+    <Batch>
       {towers.map((t, i) => (
         <group key={i} position={t} rotation={[0, Math.atan2(PERP[0], PERP[1]), 0]}>
           <mesh geometry={geo.body} material={mat.wire} />
@@ -697,7 +703,7 @@ function Pylons({ b }: { b: RoadBuild }) {
       {lines.map((l, i) => (
         <primitive key={i} object={l} />
       ))}
-    </group>
+    </Batch>
   );
 }
 
@@ -772,7 +778,7 @@ function ReportProps({ b }: { b: RoadBuild }) {
   const cross = at(b.reports.crossing, W / 2 + 3.5);
   const br = at(b.reports.branch, W / 2 + 1.5);
   return (
-    <group>
+    <Batch>
       <group position={bar.p} rotation={[0, bar.yaw, 0]}>
         {[-3, 0, 3].map((x) => (
           <mesh key={x} position={[x, 0.55, 0]} castShadow>
@@ -811,7 +817,7 @@ function ReportProps({ b }: { b: RoadBuild }) {
           </mesh>
         ))}
       </group>
-    </group>
+    </Batch>
   );
 }
 
@@ -819,7 +825,7 @@ function ReportProps({ b }: { b: RoadBuild }) {
  * The scene
  * ---------------------------------------------------------------------------------------- */
 
-export function RoadScene({ view, build, lamps, wet, heat, incident, hero }: { view: LiveView; build: RoadBuild; lamps: number; wet: number; heat: boolean; incident: boolean; hero: boolean }) {
+export const RoadScene = memo(function RoadScene({ view, build, lamps, wet, heat, incident, hero }: { view: LiveView; build: RoadBuild; lamps: number; wet: number; heat: boolean; incident: boolean; hero: boolean }) {
   const b = build;
   const ghat = view.biome === 'tropical';
 
@@ -907,10 +913,8 @@ export function RoadScene({ view, build, lamps, wet, heat, incident, hero }: { v
     const opts = { x0: -3400, x1: 3400, z0: -3000, z1: 3000, heightAt: b.heightAt, ok: clear };
     const all = ghat ? scatter({ ...opts, x0: -3000, x1: 3000, z0: -2600, z1: 2600, step: 18, seed: 11, cluster: 230, minDensity: 0.5, size: [1.0, 1.9] }) : scatter({ ...opts, step: 40, seed: 12, cluster: 520, size: [0.9, 1.6] });
     const palm = ghat ? scatter({ ...opts, step: 70, seed: 4, cluster: 300, size: [0.9, 1.3] }) : [];
-    // Only trees inside the shadow camera's reach cast shadows.
-    const [cx, , cz] = b.camTarget;
-    const near = (t: TreeSpot) => Math.hypot(t.x - cx, t.z - cz) < 650;
-    return { near: all.filter(near), far: all.filter((t) => !near(t)), palm };
+    // Trees decide their own detail and shadows by distance to the camera (see Trees).
+    return { all, palm };
   }, [b, ghat]);
 
   // A town by the road: Khalapur on the expressway, an industrial estate on NH-48.
@@ -982,7 +986,7 @@ export function RoadScene({ view, build, lamps, wet, heat, incident, hero }: { v
   return (
     <group>
       {b.lake && <WaterSurface color="#3f5f63" size={9000} />}
-      <Terrain heightAt={b.heightAt} biome={view.biome} size={9000} segs={360} paint={paint} texRes={1536} />
+      <Terrain heightAt={b.heightAt} biome={view.biome} size={9000} segs={360} paint={paint} texRes={1536} cacheKey={view.id} />
       <mesh geometry={road.geo} material={road.mat} receiveShadow />
       <mesh geometry={verge.l} material={verge.mat} receiveShadow />
       <mesh geometry={verge.r} material={verge.mat} receiveShadow />
@@ -991,23 +995,22 @@ export function RoadScene({ view, build, lamps, wet, heat, incident, hero }: { v
       <mesh geometry={barriers.ml} material={barriers.jersey} castShadow />
       <mesh geometry={barriers.mr} material={barriers.jersey} castShadow />
       <mesh geometry={heatGeo} material={heatMat} visible={heat} renderOrder={3} />
-      <Trees spots={hedge} kind="broadleaf" tint="#9dc06a" shadow={false} />
+      <Trees spots={hedge} kind="broadleaf" tint="#9dc06a" shadow={false} lod="lo" />
       <LightMasts spots={lights} lamps={lamps} height={11} poolRadius={17} headRadius={0.7} color="#ffcf8a" />
 
       <Traffic b={b} lamps={lamps} wet={wet} incident={incident} truckHeavy={!ghat} hero={hero} />
-      <TollPlaza b={b} lamps={lamps} />
+      <TollPlaza b={b} lamps={lamps} name={view.toll ?? 'Toll plaza'} />
       <Gantry b={b} s={b.path.sAtX(b.camTarget[0] + 600)} side={1} text={ghat ? 'MUMBAI · JNPT  ←  62 km' : 'VADODARA · AHMEDABAD  →'} />
       <Gantry b={b} s={b.path.sAtX(b.camTarget[0] - 700)} side={0} text={ghat ? 'PUNE · LONAVALA  →  24 km' : 'BHARUCH · SURAT  ←'} />
       <Pylons b={b} />
       {incident && <PoliceHold b={b} />}
       <ReportProps b={b} />
 
-      <Trees spots={trees.near} kind="broadleaf" tint={ghat ? '#ffffff' : '#c2bd8e'} />
-      <Trees spots={trees.far} kind="broadleaf" tint={ghat ? '#ffffff' : '#c2bd8e'} shadow={false} />
+      <Trees spots={trees.all} kind="broadleaf" tint={ghat ? '#ffffff' : '#c2bd8e'} />
       <Trees spots={trees.palm} kind="palm" shadow={false} />
       <Buildings specs={town.homes} style="plaster" lamps={lamps} tint={ghat ? '#f2efe8' : '#efe6d6'} />
       <Buildings specs={town.sheds} style="office" lamps={lamps} tint="#dfe3e6" />
       {turbines.length > 0 && <WindFarm spots={turbines} />}
     </group>
   );
-}
+});

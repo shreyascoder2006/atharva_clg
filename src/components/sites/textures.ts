@@ -27,18 +27,30 @@ export function makeNoise(seed: number) {
     [p[i], p[j]] = [p[j], p[i]];
   }
   for (let i = 0; i < 256; i++) p[i + 256] = p[i];
-  const fade = (t: number) => t * t * (3 - 2 * t);
+  // Hot path (millions of calls per texture): each wrapped index and corner hash once, no
+  // closures. Same values as hashing p[p[x mod period] + y mod period] at each corner.
   return (x: number, y: number, period: number) => {
     const xi = Math.floor(x);
     const yi = Math.floor(y);
     const xf = x - xi;
     const yf = y - yi;
-    const h = (a: number, b: number) => p[p[((a % period) + period) % period] + (((b % period) + period) % period)] / 255;
-    const u = fade(xf);
-    const v = fade(yf);
-    const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u;
-    const b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u;
-    return a + (b - a) * v;
+    let x0 = xi % period;
+    if (x0 < 0) x0 += period;
+    let y0 = yi % period;
+    if (y0 < 0) y0 += period;
+    const x1 = x0 + 1 === period ? 0 : x0 + 1;
+    const y1 = y0 + 1 === period ? 0 : y0 + 1;
+    const p0 = p[x0];
+    const p1 = p[x1];
+    const h00 = p[p0 + y0];
+    const h10 = p[p1 + y0];
+    const h01 = p[p0 + y1];
+    const h11 = p[p1 + y1];
+    const u = xf * xf * (3 - 2 * xf);
+    const v = yf * yf * (3 - 2 * yf);
+    const a = h00 + (h10 - h00) * u;
+    const b = h01 + (h11 - h01) * u;
+    return (a + (b - a) * v) / 255;
   };
 }
 

@@ -12,7 +12,8 @@ import { canvas, fbm, finish, heightToNormal, makeNoise, memo } from '@/componen
 /** Tileable wave normals: a sum of integer-frequency swells plus fine noise. */
 export function waterNormals(): Texture {
   return memo('live:water', () => {
-    const S = 512;
+    // 256² tiles as well as 512² at the repeats the water uses, at a quarter of the build time.
+    const S = 256;
     const noise = makeNoise(77);
     const h = new Float32Array(S * S);
     const waves: [number, number, number, number][] = [
@@ -133,18 +134,25 @@ export function highwayTexture(lanes: number): Texture {
     const c = canvas(W, H);
     const ctx = c.getContext('2d')!;
     const noise = makeNoise(29);
-    const img = ctx.createImageData(W, H);
-    for (let y = 0; y < H; y++)
-      for (let x = 0; x < W; x++) {
-        const n = fbm(noise, x, y, W, 24, 3) * 0.6 + fbm(noise, x + 9, y + 3, W, 160, 2) * 0.4;
+    // The asphalt grain is painted at half size and scaled up (a quarter of the noise work);
+    // the markings below are drawn at full size, so they stay crisp.
+    const N = W / 2;
+    const lo = canvas(N, N);
+    const lctx = lo.getContext('2d')!;
+    const img = lctx.createImageData(N, N);
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const n = fbm(noise, x, y, N, 24, 3) * 0.6 + fbm(noise, x + 9, y + 3, N, 160, 2) * 0.4;
         const g = 62 + (n - 0.5) * 30;
-        const i = (y * W + x) * 4;
+        const i = (y * N + x) * 4;
         img.data[i] = g;
         img.data[i + 1] = g;
         img.data[i + 2] = g * 1.03;
         img.data[i + 3] = 255;
       }
-    ctx.putImageData(img, 0, 0);
+    lctx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(lo, 0, 0, W, H);
     // Layout across the width (metres): shoulder 2.5, lanes 3.6, median 4, mirrored.
     const lane = 3.6;
     const shoulder = 2.5;

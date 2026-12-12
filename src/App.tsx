@@ -19,7 +19,8 @@ import { Sidebar } from '@/components/shell/Sidebar';
 import { DocXrayModal } from '@/components/xray/DocXrayModal';
 import { AutopilotLayer } from '@/components/autopilot/AutopilotLayer';
 import { CommandPalette } from '@/components/shell/CommandPalette';
-import { LiveBoundary, LiveLoading } from '@/components/live/LiveFallbacks';
+import { LiveBoundary, LiveLoading, LiveLoadingScreen } from '@/components/live/LiveFallbacks';
+import { PLACES_REAL, warmPhoto } from '@/data/livePlaces';
 import { ROLE_ORDER, ULIP } from '@/data/shipment';
 import { LIVE_VIEWS } from '@/data/liveViews';
 import { pathForView, VIEWS, viewFromPath, type ViewId } from '@/lib/routes';
@@ -178,6 +179,20 @@ function useShortcuts() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  // Hovering or focusing a live view's button starts downloading its loading-screen photo.
+  useEffect(() => {
+    const onIntent = (e: Event) => {
+      const id = (e.target as Element | null)?.closest?.('[data-live-id]')?.getAttribute('data-live-id');
+      const hero = id ? PLACES_REAL[id]?.photos[0] : undefined;
+      if (hero) void warmPhoto(hero);
+    };
+    document.addEventListener('pointerover', onIntent, { passive: true });
+    document.addEventListener('focusin', onIntent);
+    return () => {
+      document.removeEventListener('pointerover', onIntent);
+      document.removeEventListener('focusin', onIntent);
+    };
+  }, []);
 }
 
 export default function App() {
@@ -262,6 +277,7 @@ export default function App() {
           </Suspense>
         </LiveBoundary>
       )}
+      <LiveLoadingScreen />
       <CommandPalette />
       <AutopilotLayer />
     </div>

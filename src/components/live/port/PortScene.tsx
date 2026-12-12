@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Batch } from '../batch';
 import { Color, Group, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, Vector2 } from 'three';
 
 import { cladding, concrete } from '@/components/sites/textures';
@@ -89,7 +90,7 @@ export function portLabels(view: LiveView, b: PortBuild, ctx: PortContext): Live
  * The scene
  * ---------------------------------------------------------------------------------------- */
 
-export function PortScene({ view, build, lamps, wet }: { view: LiveView; build: PortBuild; lamps: number; wet: number }) {
+export const PortScene = memo(function PortScene({ view, build, lamps, wet }: { view: LiveView; build: PortBuild; lamps: number; wet: number }) {
   const { plan, jobs, heightAt, farShore } = build;
   const v = view.vessel!;
 
@@ -186,18 +187,20 @@ export function PortScene({ view, build, lamps, wet }: { view: LiveView; build: 
   return (
     <group>
       <WaterSurface color={view.water ?? '#2d4a46'} />
-      <Terrain heightAt={heightAt} biome={view.biome} />
+      <Terrain heightAt={heightAt} biome={view.biome} cacheKey={view.id} />
       <mesh geometry={slab.geo} material={slab.mat} receiveShadow />
       {/* Quay wall with fenders. */}
       <mesh material={quay} position={[0, (QUAY_Y - 6) / 2, -0.6]} receiveShadow>
         <boxGeometry args={[slab.painter.x1 - slab.painter.x0, QUAY_Y + 6, 1.2]} />
       </mesh>
-      {Array.from({ length: 36 }, (_, i) => (
-        <mesh key={i} position={[-525 + i * 30, 1.2, -1.6]} rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.9, 0.9, 3.2, 10]} />
-          <meshStandardMaterial color="#1c1e20" roughness={0.9} />
-        </mesh>
-      ))}
+      <Batch>
+        {Array.from({ length: 36 }, (_, i) => (
+          <mesh key={i} position={[-525 + i * 30, 1.2, -1.6]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.9, 0.9, 3.2, 10]} />
+            <meshStandardMaterial color="#1c1e20" roughness={0.9} />
+          </mesh>
+        ))}
+      </Batch>
 
       <Ship vessel={v} plan={plan} lamps={lamps} />
       {jobs.map((j, i) => (
@@ -205,6 +208,7 @@ export function PortScene({ view, build, lamps, wet }: { view: LiveView; build: 
       ))}
       <Yard seed={view.id.length * 13 + 7} />
 
+      <Batch>
       {sheds.map((s, i) => (
         <group key={i} position={[s.x, QUAY_Y, s.z]}>
           <mesh material={shedMat} position={[0, s.h / 2, 0]} castShadow receiveShadow>
@@ -221,11 +225,12 @@ export function PortScene({ view, build, lamps, wet }: { view: LiveView; build: 
           ))}
         </group>
       ))}
-      <Buildings specs={offices} style="glass" lamps={lamps} y={QUAY_Y} />
       <GateCanopy lamps={lamps} />
       {queue.map((q, i) => (
         <RoadTruck key={i} position={[q.x, QUAY_Y, q.z]} color={q.color} />
       ))}
+      </Batch>
+      <Buildings specs={offices} style="glass" lamps={lamps} y={QUAY_Y} />
       <LightMasts spots={masts} lamps={lamps} />
 
       <Trees spots={trees.broad} kind="broadleaf" tint={view.biome === 'arid' ? '#b8b48a' : '#ffffff'} autumn={view.biome === 'temperate' ? 1 : 0} />
@@ -241,7 +246,7 @@ export function PortScene({ view, build, lamps, wet }: { view: LiveView; build: 
       <AnchoredShip x={900} z={-1350} />
     </group>
   );
-}
+});
 
 function GateCanopy({ lamps }: { lamps: number }) {
   const m = useMemo(
@@ -292,6 +297,7 @@ function cabMat(c: string) {
 export function RoadTruck({ position, color, boxColor = '#3a6d9a', heading = Math.PI / 2 }: { position: [number, number, number]; color: string; boxColor?: string; heading?: number }) {
   return (
     <group position={position} rotation={[0, heading, 0]}>
+      <Batch>
       <mesh material={roadMats.dark} position={[0, 1.1, 0]}>
         <boxGeometry args={[12.6, 0.4, 2.3]} />
       </mesh>
@@ -311,6 +317,7 @@ export function RoadTruck({ position, color, boxColor = '#3a6d9a', heading = Mat
           </mesh>
         )),
       )}
+      </Batch>
     </group>
   );
 }

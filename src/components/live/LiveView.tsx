@@ -1,17 +1,21 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
-import { motion } from 'motion/react';
-import { ArrowLeft, CloudRain, Flame, Gauge, Moon, Sun, Sunset, Video } from 'lucide-react';
+import { AnimatePresence, motion, type Variants } from 'motion/react';
+import { ArrowLeft, CloudRain, ExternalLink, Flame, Gauge, Images, Moon, Sun, Sunset, Video } from 'lucide-react';
 import { Vector3 } from 'three';
 
+import { photoUrl, PLACES_REAL, warmPhoto, type Place } from '@/data/livePlaces';
 import { LIVE_BY_ID, type LiveView as LiveViewDef } from '@/data/liveViews';
 import { CONTAINER } from '@/data/shipment';
 import { formatDuration } from '@/lib/format';
 import { containerId } from '@/lib/iso6346';
 import { useScheduleFor, useShipment } from '@/store/shipment';
+import { cached } from './cache';
 import { Atmosphere, LiveEffects, lookAt, Rain, sunPose, type TimeOfDay } from './environment';
 import { QUALITY, QUALITY_ORDER, useLiveGfx } from './gfx';
+import { EASE_OUT } from './ease';
+import { Credit, CountUp, PhotoGallery, ShinyText, SpotlightCard } from './fx';
 import { FirstFrames, FpsWatch, LiveFrameGuard, LiveHealthProbe, Warmup, type GfxFailure } from './health';
 import { LiveFailure, LiveLoading, type LivePhase } from './LiveFallbacks';
 import { GroundRings, LabelLayer, LabelProjector, type LiveLabel } from './labels';
@@ -37,15 +41,26 @@ export function LiveView() {
 function LiveStage({ view }: { view: LiveViewDef }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
+    let alive = true;
     let t = 0;
+    let raf2 = 0;
+    // The build holds the main thread for a moment; give the real place's first photo up to
+    // ~450 ms to arrive first, so the loading screen has it to show (instant once warmed).
+    const hero = PLACES_REAL[view.id]?.photos[0];
+    const photo = hero ? Promise.race([warmPhoto(hero), new Promise((r) => window.setTimeout(r, 450))]) : Promise.resolve();
     const raf = requestAnimationFrame(() => {
-      t = window.setTimeout(() => setArmed(true), 0);
+      void photo.then(() => {
+        // One more frame so the photo is painted before the build starts.
+        if (alive) raf2 = requestAnimationFrame(() => (t = window.setTimeout(() => alive && setArmed(true), 0)));
+      });
     });
     return () => {
+      alive = false;
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(raf2);
       window.clearTimeout(t);
     };
-  }, []);
+  }, [view.id]);
   return armed ? <LiveScene view={view} /> : <LiveLoading phase="scene" />;
 }
 
@@ -86,8 +101,9 @@ function LiveScene({ view }: { view: LiveViewDef }) {
   const sun = useMemo(() => sunPose(tod, view.at), [tod, view.at, minute]); // eslint-disable-line react-hooks/exhaustive-deps
   const look = useMemo(() => lookAt(sun.elev, rain), [sun, rain]);
 
-  const port = useMemo(() => (view.kind === 'port' ? buildPort(view) : null), [view]);
-  const road = useMemo(() => (view.kind === 'road' ? buildRoad(view) : null), [view]);
+  // Built once per page per view: reopening it, or a graphics change, reuses the build.
+  const port = useMemo(() => (view.kind === 'port' ? cached(`port:${view.id}`, () => buildPort(view)) : null), [view]);
+  const road = useMemo(() => (view.kind === 'road' ? cached(`road:${view.id}`, () => buildRoad(view)) : null), [view]);
   const ctx = usePortContext(view);
   const highway = useShipment((s) => s.highway);
   const gatedIn = useShipment((s) => s.actuals.gateIn !== undefined);
@@ -126,7 +142,11 @@ function LiveScene({ view }: { view: LiveViewDef }) {
   const controls = useRef<CameraControls>(null);
   const target = useMemo(() => new Vector3(...poses[0].target), [poses]);
   const [follow, setFollow] = useState(false);
+  const [pose, setPose] = useState(poses[0].label);
+  const place = PLACES_REAL[view.id];
+  const [gallery, setGallery] = useState<number | null>(null);
   const fly = (p: CamPose, smooth = true) => {
+    setPose(p.label);
     setFollow(!!p.follow);
     if (p.follow && road) {
       const h = road.hero;
@@ -175,6 +195,7 @@ function LiveScene({ view }: { view: LiveViewDef }) {
     if (!useLiveGfx.getState().stepDown(why, f.kind === 'black' ? 'fast' : undefined)) setFailure(f);
   };
   const onBlack = () => onFailure({ kind: 'black', detail: 'Five sample points read solid black for three checks in a row.' });
+  const ready = phase === 'ready';
 
   return (
     <>
@@ -193,7 +214,7 @@ function LiveScene({ view }: { view: LiveViewDef }) {
           flat={spec.post !== 'none'}
           dpr={spec.dpr}
           // Nothing is drawn until every shader is compiled: no frozen half-built frames.
-          frameloop={phase === 'first' || phase === 'ready' ? 'always' : 'never'}
+          frameloop={(phase === 'first' || phase === 'ready') && gallery === null ? 'always' : 'never'}
           gl={{ antialias: spec.post === 'none', stencil: false }}
           camera={{ fov: 42, near: 1, far: 12000, position: [-900, 700, -800] }}
         >
@@ -217,48 +238,68 @@ function LiveScene({ view }: { view: LiveViewDef }) {
               }}
             />
           )}
-          {phase === 'ready' && !manual && quality !== 'fast' && <FpsWatch onSlow={(fps) => useLiveGfx.getState().stepDown(`The frame rate was ${fps} fps.`)} />}
+          {phase === 'ready' && gallery === null && !manual && quality !== 'fast' && <FpsWatch onSlow={(fps) => useLiveGfx.getState().stepDown(`The frame rate was ${fps} fps.`)} />}
           {spec.post === 'none' ? <LiveFrameGuard stage="scene" onBlack={onBlack} /> : <LiveEffects post={spec.post} msaa={spec.msaa} onBlack={onBlack} />}
         </Canvas>
         <LabelLayer labels={labels} />
 
         {/* Header: back to the globe, the place, local time. */}
-        <div className="pointer-events-none absolute top-4 right-4 left-4 flex items-start justify-between gap-3">
-          <div className="pointer-events-auto flex items-center gap-2">
+        <motion.div
+          className="pointer-events-none absolute top-4 right-4 left-4 flex items-start justify-between gap-3"
+          variants={HUD}
+          initial="hide"
+          animate={ready ? 'show' : 'hide'}
+        >
+          <motion.div variants={FROM_TOP} className="pointer-events-auto flex items-center gap-2">
             <button
               onClick={exit}
-              className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[rgb(20_26_42/0.9)]"
+              className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.86)] px-3 text-[13px] font-semibold text-white transition-colors hover:bg-[rgb(20_26_42/0.9)]"
             >
               <ArrowLeft size={15} aria-hidden /> {backLabel} <kbd className="ml-1 rounded-md bg-white/10 px-1.5 py-px font-mono text-[10.5px] text-white/60">Esc</kbd>
             </button>
-            <div className="rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3.5 py-1.5 backdrop-blur-md">
+            <div className="rounded-xl border border-white/10 bg-[rgb(10_14_26/0.86)] px-3.5 py-1.5">
               <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#e8b54a] uppercase">
-                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e8b54a]" /> Live view {view.code && <span className="text-white/45">· {view.code}</span>}
+                <span className="relative flex h-1.5 w-1.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#e8b54a] opacity-60" />
+                  <span className="relative h-1.5 w-1.5 rounded-full bg-[#e8b54a]" />
+                </span>
+                {ready ? <ShinyText delay={0.6}>Live view</ShinyText> : 'Live view'} {view.code && <span className="text-white/45">· {view.code}</span>}
               </div>
               <div className="text-[15px] leading-tight font-semibold text-white">
                 {view.name} <span className="font-normal text-white/55">· {view.sub}</span>
               </div>
             </div>
-          </div>
-          <InfoCard view={view} local={local} rain={rain} ctx={ctx} cranes={port?.jobs.length} />
-        </div>
+          </motion.div>
+          <motion.div variants={FROM_RIGHT} className="pointer-events-auto max-lg:hidden">
+            <InfoCard view={view} place={place} local={local} rain={rain} ctx={ctx} cranes={port?.jobs.length} onPhotos={setGallery} />
+          </motion.div>
+        </motion.div>
 
         {/* Camera presets. */}
-        <div className="absolute top-[86px] left-4 flex flex-col gap-1.5 max-md:hidden">
+        <motion.div className="absolute top-[86px] left-4 flex flex-col gap-1.5 max-md:hidden" variants={HUD} initial="hide" animate={ready ? 'show' : 'hide'}>
           {poses.map((p) => (
-            <button
+            <motion.button
               key={p.label}
+              variants={FROM_LEFT}
               onClick={() => fly(p)}
-              className="flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-[rgb(10_14_26/0.7)] px-2.5 text-[12px] font-medium text-white/80 backdrop-blur-md transition-colors hover:bg-[rgb(20_26_42/0.9)] hover:text-white"
+              aria-pressed={pose === p.label}
+              whileTap={{ scale: 0.96 }}
+              className={`relative flex h-8 items-center gap-1.5 rounded-lg border bg-[rgb(10_14_26/0.82)] px-2.5 text-[12px] font-medium transition-colors hover:bg-[rgb(20_26_42/0.9)] hover:text-white ${pose === p.label ? 'border-[#e8b54a]/40 text-white' : 'border-white/10 text-white/75'}`}
             >
-              <Video size={12} className={p.follow && follow ? 'text-[#e8b54a]' : 'text-white/45'} aria-hidden /> {p.label}
-            </button>
+              {pose === p.label && <motion.span layoutId="live-pose" layoutDependency={pose} className="absolute top-1.5 bottom-1.5 -left-px w-[3px] rounded-full bg-[#e8b54a]" transition={{ type: 'spring', stiffness: 520, damping: 38 }} />}
+              <Video size={12} className={pose === p.label || (p.follow && follow) ? 'text-[#e8b54a]' : 'text-white/45'} aria-hidden /> {p.label}
+            </motion.button>
           ))}
-        </div>
+        </motion.div>
 
         {/* Time of day and weather, like a scene director's strip. */}
-        <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2 max-md:bottom-4">
-          <div className="flex items-center rounded-xl border border-white/10 bg-[rgb(10_14_26/0.8)] p-1 backdrop-blur-md">
+        <motion.div
+          className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2 max-md:bottom-4"
+          initial={{ opacity: 0, y: 24 }}
+          animate={ready ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
+          transition={{ duration: 0.6, delay: ready ? 0.25 : 0, ease: EASE_OUT }}
+        >
+          <div className="flex items-center rounded-xl border border-white/10 bg-[rgb(10_14_26/0.86)] p-1">
             {(
               [
                 ['day', 'Day', Sun],
@@ -270,33 +311,50 @@ function LiveScene({ view }: { view: LiveViewDef }) {
                 key={k}
                 onClick={() => setTod(k)}
                 aria-pressed={tod === k}
-                className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${tod === k ? 'bg-[#e8b54a] text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
+                className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-200 ${tod === k ? 'text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
               >
-                <Icon size={13} aria-hidden /> {label}
+                {tod === k && <TodPill at={tod} />}
+                <span className="relative flex items-center gap-1.5">
+                  <Icon size={13} aria-hidden /> {label}
+                </span>
               </button>
             ))}
             <button
               onClick={() => setTod('live')}
               aria-pressed={tod === 'live'}
-              className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${tod === 'live' ? 'bg-[#e8b54a] text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
+              className={`relative flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-200 ${tod === 'live' ? 'text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
               title={`The real sun over ${view.name} right now`}
             >
-              <span className={`h-1.5 w-1.5 rounded-full ${tod === 'live' ? 'bg-[#1a1406]' : 'bg-sky-400'}`} /> Live {local.time}
+              {tod === 'live' && <TodPill at={tod} />}
+              <span className="relative flex items-center gap-1.5">
+                <span className={`h-1.5 w-1.5 rounded-full ${tod === 'live' ? 'bg-[#1a1406]' : 'bg-sky-400'}`} /> Live {local.time}
+              </span>
             </button>
           </div>
           <Toggle on={rain} onClick={() => setRain((r) => !r)} icon={<CloudRain size={13} aria-hidden />} label="Monsoon rain" />
           {road && <Toggle on={heat} onClick={() => setHeat((h) => !h)} icon={<Flame size={13} aria-hidden />} label="Congestion heat" />}
           <GraphicsButton />
-        </div>
-        {note && (
-          <div role="status" className="pointer-events-none absolute bottom-[84px] left-1/2 -translate-x-1/2 rounded-full border border-white/10 bg-[rgb(10_14_26/0.85)] px-3.5 py-1.5 text-[12px] whitespace-nowrap text-white/85 backdrop-blur-md max-md:bottom-[68px]">
-            {note}
-          </div>
-        )}
+        </motion.div>
+        <AnimatePresence>
+          {note && (
+            <motion.div
+              key={note}
+              role="status"
+              className="pointer-events-none absolute bottom-[84px] left-1/2 rounded-full border border-white/10 bg-[rgb(10_14_26/0.9)] px-3.5 py-1.5 text-[12px] whitespace-nowrap text-white/85 max-md:bottom-[68px]"
+              initial={{ opacity: 0, y: 8, x: '-50%' }}
+              animate={{ opacity: 1, y: 0, x: '-50%' }}
+              exit={{ opacity: 0, y: 8, x: '-50%' }}
+              transition={{ duration: 0.3, ease: EASE_OUT }}
+            >
+              {note}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <div className="pointer-events-none absolute bottom-2 left-4 font-mono text-[10px] text-white/40">
           {port ? 'Terminal layout, vessel, cranes and traffic are generated, not surveyed.' : 'Road geometry, traffic and hazards are generated, not surveyed.'} Lighting follows the real sun over {view.at[0].toFixed(2)}°, {view.at[1].toFixed(2)}° in Live.
         </div>
+        <AnimatePresence>{place && gallery !== null && <PhotoGallery name={view.name} place={place} start={gallery} onClose={() => setGallery(null)} />}</AnimatePresence>
       </motion.div>
       {failure ? (
         <LiveFailure
@@ -322,7 +380,7 @@ function GraphicsButton() {
       onClick={() => pick(next)}
       title={`Graphics: ${QUALITY[quality].label}. Click for ${QUALITY[next].label}.`}
       aria-label={`Graphics level ${QUALITY[quality].label}; switch to ${QUALITY[next].label}`}
-      className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.8)] px-3 text-[12.5px] font-semibold whitespace-nowrap text-white/75 backdrop-blur-md transition-colors hover:text-white"
+      className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.86)] px-3 text-[12.5px] font-semibold whitespace-nowrap text-white/75 transition-colors hover:text-white"
     >
       <Gauge size={13} aria-hidden /> <span className="max-md:hidden">Graphics ·</span> {QUALITY[quality].label}
     </button>
@@ -351,7 +409,7 @@ function Toggle({ on, onClick, icon, label }: { on: boolean; onClick: () => void
     <button
       onClick={onClick}
       aria-pressed={on}
-      className={`flex h-10 items-center gap-2 rounded-xl border px-3 text-[12.5px] font-semibold whitespace-nowrap backdrop-blur-md transition-colors ${on ? 'border-[#e8b54a]/60 bg-[#e8b54a]/15 text-[#f3d08a]' : 'border-white/10 bg-[rgb(10_14_26/0.8)] text-white/75 hover:text-white'}`}
+      className={`flex h-10 items-center gap-2 rounded-xl border px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${on ? 'border-[#e8b54a]/60 bg-[#e8b54a]/15 text-[#f3d08a]' : 'border-white/10 bg-[rgb(10_14_26/0.86)] text-white/75 hover:text-white'}`}
     >
       <span className={`relative h-4 w-7 rounded-full transition-colors ${on ? 'bg-[#e8b54a]' : 'bg-white/15'}`}>
         <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${on ? 'left-3.5' : 'left-0.5'}`} />
@@ -374,7 +432,10 @@ function useLocalTime(tz: string, minute: number) {
 /** What the scene should say about the shipment that belongs to this place. */
 function usePortContext(view: LiveViewDef): PortContext {
   const actuals = useShipment((s) => s.actuals);
-  const nowH = useShipment((s) => s.nowH);
+  // The store's clock ticks every second; the scene only says minutes, so it re-renders once
+  // a minute instead of rebuilding labels (and, before, the whole scene) every second.
+  const nowMin = useShipment((s) => Math.floor(s.nowH * 60));
+  const nowH = nowMin / 60;
   const customs = useShipment((s) => s.customs);
   const hold = useShipment((s) => s.hold0494);
   const schedule = useScheduleFor('SHP-2611-0482');
@@ -415,7 +476,35 @@ function usePortContext(view: LiveViewDef): PortContext {
   }, [view, actuals, nowH, customs, hold, schedule]);
 }
 
-function InfoCard({ view, local, rain, ctx, cranes }: { view: LiveViewDef; local: { time: string; zone: string }; rain: boolean; ctx: PortContext; cranes?: number }) {
+/** The overlay comes in once the scene is drawing: a short stagger, then still. */
+const HUD: Variants = { hide: {}, show: { transition: { staggerChildren: 0.06, delayChildren: 0.1 } } };
+const FROM_TOP: Variants = { hide: { opacity: 0, y: -14 }, show: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE_OUT } } };
+const FROM_LEFT: Variants = { hide: { opacity: 0, x: -16 }, show: { opacity: 1, x: 0, transition: { duration: 0.5, ease: EASE_OUT } } };
+const FROM_RIGHT: Variants = { hide: { opacity: 0, x: 24 }, show: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE_OUT } } };
+
+/** The time-of-day highlight; one shared layout id, so it slides to the new choice. */
+function TodPill({ at }: { at: string }) {
+  // layoutDependency: measure only when the choice changes, not on every render of the HUD.
+  return <motion.span layoutId="live-tod" layoutDependency={at} className="absolute inset-0 rounded-lg bg-[#e8b54a]" transition={{ type: 'spring', stiffness: 480, damping: 36 }} />;
+}
+
+function InfoCard({
+  view,
+  place,
+  local,
+  rain,
+  ctx,
+  cranes,
+  onPhotos,
+}: {
+  view: LiveViewDef;
+  place?: Place;
+  local: { time: string; zone: string };
+  rain: boolean;
+  ctx: PortContext;
+  cranes?: number;
+  onPhotos: (i: number) => void;
+}) {
   const stats: [string, string][] =
     view.kind === 'port'
       ? [
@@ -430,33 +519,74 @@ function InfoCard({ view, local, rain, ctx, cranes }: { view: LiveViewDef; local
           ['Next toll', view.toll ?? '—'],
           ['Road surface', rain ? 'Wet · standing water' : 'Dry'],
         ];
+  const hero = place?.photos[0];
   return (
-    <div className="pointer-events-auto w-[300px] rounded-2xl border border-white/10 bg-[rgb(10_14_26/0.8)] p-3.5 backdrop-blur-md max-lg:hidden">
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-[10px] tracking-[0.18em] text-white/50 uppercase">Now at {view.name.split('·')[0].trim()}</span>
-        <span className="font-mono text-[12px] text-white">
-          {local.time} <span className="text-white/45">{local.zone}</span>
-        </span>
-      </div>
-      <p className="mt-1.5 text-[12.5px] leading-snug text-white/85">{view.activity}</p>
-      {ctx.boxId && (
-        <div className="mt-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2">
-          <div className="font-mono text-[11.5px] text-[#e8b54a]">{ctx.boxId}</div>
-          <div className="text-[12px] text-white/75">{ctx.boxStatus}</div>
-        </div>
-      )}
-      <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
-        {stats.map(([k, v]) => (
-          <div key={k}>
-            <dt className="text-[10.5px] text-white/45">{k}</dt>
-            <dd className="font-mono text-[12.5px] text-white">{v}</dd>
+    <SpotlightCard className="w-[308px] rounded-2xl border border-white/10 bg-[rgb(10_14_26/0.88)] shadow-[0_12px_40px_rgb(0_0_0/0.35)]">
+      {place && hero && (
+        <button onClick={() => onPhotos(0)} className="group relative block h-[118px] w-full overflow-hidden text-left" aria-label={`Photos of the real ${view.name}`}>
+          <img
+            src={photoUrl(hero, 500)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
+            onError={(e) => (e.currentTarget.style.display = 'none')}
+          />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(10_14_26/0.1)_0%,rgb(10_14_26/0.35)_45%,rgb(10_14_26/0.95)_100%)]" />
+          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-[10.5px] font-semibold text-white/90 transition-colors group-hover:bg-[#e8b54a] group-hover:text-[#1a1406]">
+            <Images size={11} aria-hidden /> {place.photos.length} photos
+          </span>
+          <div className="absolute right-3 bottom-2 left-3">
+            <div className="font-mono text-[9.5px] tracking-[0.16em] text-[#e8b54a] uppercase">The real place</div>
+            <div className="truncate text-[12px] text-white/90">{place.operator}</div>
           </div>
-        ))}
-      </dl>
-      <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/10 pt-2 text-[11.5px] text-white/55">
-        {rain ? <CloudRain size={12} aria-hidden /> : <Sun size={12} aria-hidden />}
-        {rain ? 'Monsoon showers · visibility 1.2 km' : 'Clear · visibility 10 km'}
+        </button>
+      )}
+      <div className="p-3.5 pt-3">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[10px] tracking-[0.18em] text-white/50 uppercase">Now at {view.name.split('·')[0].trim()}</span>
+          <span className="font-mono text-[12px] text-white">
+            {local.time} <span className="text-white/45">{local.zone}</span>
+          </span>
+        </div>
+        <p className="mt-1.5 text-[12.5px] leading-snug text-white/85">{view.activity}</p>
+        {ctx.boxId && (
+          <div className="mt-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-2">
+            <div className="font-mono text-[11.5px] text-[#e8b54a]">{ctx.boxId}</div>
+            <div className="text-[12px] text-white/75">{ctx.boxStatus}</div>
+          </div>
+        )}
+        <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
+          {stats.map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-[10.5px] text-white/45">{k}</dt>
+              <dd className="font-mono text-[12.5px] text-white">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {place && (
+          <div className="mt-3 border-t border-white/10 pt-2.5">
+            <dl className={`grid gap-x-2 ${place.facts.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              {place.facts.map((f, i) => (
+                <div key={f.label}>
+                  <dd className="font-mono text-[13px] font-semibold text-[#f3d08a]">
+                    <CountUp fact={f} delay={0.5 + i * 0.12} />
+                  </dd>
+                  <dt className="mt-0.5 text-[10px] leading-tight text-white/45">{f.label}</dt>
+                </div>
+              ))}
+            </dl>
+            <a href={place.source} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-[10.5px] text-white/40 hover:text-white/75 hover:underline">
+              Source: Wikipedia <ExternalLink size={10} aria-hidden />
+            </a>
+          </div>
+        )}
+        <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/10 pt-2 text-[11.5px] text-white/55">
+          {rain ? <CloudRain size={12} aria-hidden /> : <Sun size={12} aria-hidden />}
+          {rain ? 'Monsoon showers · visibility 1.2 km' : 'Clear · visibility 10 km'}
+        </div>
+        {hero && <Credit photo={hero} className="mt-1.5 font-mono text-[9.5px] text-white/30" />}
       </div>
-    </div>
+    </SpotlightCard>
   );
 }

@@ -24,6 +24,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import type { Biome } from '@/data/liveViews';
+import { cached } from './cache';
 import { detailNoise, facade, waterNormals, type FacadeStyle } from './textures';
 
 /* ------------------------------------------------------------------------------------------
@@ -85,6 +86,17 @@ export function hash2(x: number, z: number) {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
+/**
+ * Integer lattice hash in [0, 1): a few multiplies and shifts, several times faster than the
+ * sine hash. Value noise calls it four times per sample and terrain painting samples it
+ * millions of times, so this is most of a live view's build time.
+ */
+function ihash(x: number, z: number) {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul((z | 0) + 0x3c6ef372, 0x165667b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 export function vnoise(x: number, z: number) {
   const xi = Math.floor(x);
   const zi = Math.floor(z);
@@ -92,10 +104,10 @@ export function vnoise(x: number, z: number) {
   const zf = z - zi;
   const u = xf * xf * (3 - 2 * xf);
   const v = zf * zf * (3 - 2 * zf);
-  const a = hash2(xi, zi);
-  const b = hash2(xi + 1, zi);
-  const c = hash2(xi, zi + 1);
-  const d = hash2(xi + 1, zi + 1);
+  const a = ihash(xi, zi);
+  const b = ihash(xi + 1, zi);
+  const c = ihash(xi, zi + 1);
+  const d = ihash(xi + 1, zi + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 export function fbm2(x: number, z: number, oct = 5) {
@@ -110,14 +122,18 @@ export function fbm2(x: number, z: number, oct = 5) {
   return t;
 }
 
+/** A stable default: a fresh `[0, 0]` per render would rebuild the terrain on every render. */
+const ORIGIN: [number, number] = [0, 0];
+
 export function Terrain({
   heightAt,
   biome,
   size = 9000,
   segs = 260,
-  center = [0, 0],
+  center = ORIGIN,
   paint,
   texRes,
+  cacheKey,
 }: {
   heightAt: (x: number, z: number) => number;
   biome: Biome;
@@ -131,79 +147,13 @@ export function Terrain({
    * so field edges and patches stay crisp between the grid's vertices.
    */
   texRes?: number;
+  /** Build once per page under this key: reopening the view or changing graphics reuses it. */
+  cacheKey?: string;
 }) {
   const built = useMemo(() => {
-    const g = new PlaneGeometry(size, size, segs, segs);
-    g.rotateX(-Math.PI / 2);
-    g.translate(center[0], 0, center[1]);
-    const pos = g.attributes.position as BufferAttribute;
-    const pal = BIOME_COLORS[biome];
-    const cl = { low: new Color(pal.low), mid: new Color(pal.mid), high: new Color(pal.high), shore: new Color(pal.shore), dry: new Color(pal.dry) };
-    const tmp = new Color();
-    const colorAt = (x: number, z: number, h: number, grain: number) => {
-      const n = fbm2(x / 420, z / 420, 4);
-      const n2 = vnoise(x / 70, z / 70);
-      if (h < 1.2) tmp.copy(cl.shore);
-      else tmp.copy(cl.low).lerp(cl.mid, n).lerp(cl.dry, Math.max(0, n2 - 0.55) * 1.2);
-      if (h > 40) tmp.lerp(cl.high, Math.min(1, (h - 40) / 120));
-      paint?.(x, z, h, tmp);
-      return tmp.multiplyScalar((0.85 + n2 * 0.25) * grain);
-    };
-    const heights = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++) {
-      const h = heightAt(pos.getX(i), pos.getZ(i));
-      heights[i] = h;
-      pos.setY(i, h);
-    }
-    let map: CanvasTexture | null = null;
-    if (texRes) {
-      const c = document.createElement('canvas');
-      c.width = c.height = texRes;
-      const ctx = c.getContext('2d')!;
-      const img = ctx.createImageData(texRes, texRes);
-      const n = segs + 1;
-      const x0 = center[0] - size / 2;
-      const z0 = center[1] - size / 2;
-      const px = size / texRes;
-      for (let j = 0; j < texRes; j++) {
-        const z = z0 + (j + 0.5) * px;
-        const gz = ((j + 0.5) / texRes) * segs;
-        const iz = Math.min(segs - 1, Math.floor(gz));
-        const fz = gz - iz;
-        for (let i = 0; i < texRes; i++) {
-          const x = x0 + (i + 0.5) * px;
-          const gx = ((i + 0.5) / texRes) * segs;
-          const ix = Math.min(segs - 1, Math.floor(gx));
-          const fx = gx - ix;
-          const a = heights[iz * n + ix];
-          const b = heights[iz * n + ix + 1];
-          const d = heights[(iz + 1) * n + ix];
-          const e = heights[(iz + 1) * n + ix + 1];
-          const h = (a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz;
-          const col = colorAt(x, z, h, 0.92 + hash2(x * 0.37, z * 0.61) * 0.12);
-          const k = (j * texRes + i) * 4;
-          // Linear to sRGB for the canvas.
-          img.data[k] = Math.min(255, Math.pow(col.r, 1 / 2.2) * 255);
-          img.data[k + 1] = Math.min(255, Math.pow(col.g, 1 / 2.2) * 255);
-          img.data[k + 2] = Math.min(255, Math.pow(col.b, 1 / 2.2) * 255);
-          img.data[k + 3] = 255;
-        }
-      }
-      ctx.putImageData(img, 0, 0);
-      map = new CanvasTexture(c);
-      map.colorSpace = SRGBColorSpace;
-      map.anisotropy = 8;
-    } else {
-      const col = new Float32Array(pos.count * 3);
-      for (let i = 0; i < pos.count; i++) {
-        const v = colorAt(pos.getX(i), pos.getZ(i), heights[i], 1);
-        col.set([v.r, v.g, v.b], i * 3);
-      }
-      g.setAttribute('color', new BufferAttribute(col, 3));
-    }
-    g.computeVertexNormals();
-    return { geo: g, map };
-  }, [heightAt, biome, size, segs, center, paint, texRes]);
+    const make = () => buildTerrain({ heightAt, biome, size, segs, center, paint, texRes });
+    return cacheKey ? cached(`terrain:${cacheKey}:${segs}:${texRes ?? 0}`, make) : make();
+  }, [heightAt, biome, size, segs, center, paint, texRes, cacheKey]);
   const mat = useMemo(() => {
     const d = detailNoise().clone();
     d.wrapS = d.wrapT = RepeatWrapping;
@@ -213,6 +163,7 @@ export function Terrain({
   }, [size, built]);
   useEffect(
     () => () => {
+      // Frees the GPU copies only; a cached build keeps its data and uploads again on reuse.
       built.geo.dispose();
       built.map?.dispose();
       mat.dispose();
@@ -220,6 +171,95 @@ export function Terrain({
     [built, mat],
   );
   return <mesh geometry={built.geo} material={mat} receiveShadow />;
+}
+
+function buildTerrain({
+  heightAt,
+  biome,
+  size,
+  segs,
+  center,
+  paint,
+  texRes,
+}: {
+  heightAt: (x: number, z: number) => number;
+  biome: Biome;
+  size: number;
+  segs: number;
+  center: [number, number];
+  paint?: (x: number, z: number, h: number, c: Color) => void;
+  texRes?: number;
+}) {
+  const g = new PlaneGeometry(size, size, segs, segs);
+  g.rotateX(-Math.PI / 2);
+  g.translate(center[0], 0, center[1]);
+  const pos = g.attributes.position as BufferAttribute;
+  const pal = BIOME_COLORS[biome];
+  const cl = { low: new Color(pal.low), mid: new Color(pal.mid), high: new Color(pal.high), shore: new Color(pal.shore), dry: new Color(pal.dry) };
+  const tmp = new Color();
+  const colorAt = (x: number, z: number, h: number, grain: number) => {
+    const n = fbm2(x / 420, z / 420, 4);
+    const n2 = vnoise(x / 70, z / 70);
+    if (h < 1.2) tmp.copy(cl.shore);
+    else tmp.copy(cl.low).lerp(cl.mid, n).lerp(cl.dry, Math.max(0, n2 - 0.55) * 1.2);
+    if (h > 40) tmp.lerp(cl.high, Math.min(1, (h - 40) / 120));
+    paint?.(x, z, h, tmp);
+    return tmp.multiplyScalar((0.85 + n2 * 0.25) * grain);
+  };
+  const heights = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const h = heightAt(pos.getX(i), pos.getZ(i));
+    heights[i] = h;
+    pos.setY(i, h);
+  }
+  let map: CanvasTexture | null = null;
+  if (texRes) {
+    const c = document.createElement('canvas');
+    c.width = c.height = texRes;
+    const ctx = c.getContext('2d')!;
+    const img = ctx.createImageData(texRes, texRes);
+    const n = segs + 1;
+    const x0 = center[0] - size / 2;
+    const z0 = center[1] - size / 2;
+    const px = size / texRes;
+    for (let j = 0; j < texRes; j++) {
+      const z = z0 + (j + 0.5) * px;
+      const gz = ((j + 0.5) / texRes) * segs;
+      const iz = Math.min(segs - 1, Math.floor(gz));
+      const fz = gz - iz;
+      for (let i = 0; i < texRes; i++) {
+        const x = x0 + (i + 0.5) * px;
+        const gx = ((i + 0.5) / texRes) * segs;
+        const ix = Math.min(segs - 1, Math.floor(gx));
+        const fx = gx - ix;
+        const a = heights[iz * n + ix];
+        const b = heights[iz * n + ix + 1];
+        const d = heights[(iz + 1) * n + ix];
+        const e = heights[(iz + 1) * n + ix + 1];
+        const h = (a * (1 - fx) + b * fx) * (1 - fz) + (d * (1 - fx) + e * fx) * fz;
+        const col = colorAt(x, z, h, 0.92 + hash2(x * 0.37, z * 0.61) * 0.12);
+        const k = (j * texRes + i) * 4;
+        // Linear to sRGB for the canvas.
+        img.data[k] = Math.min(255, Math.pow(col.r, 1 / 2.2) * 255);
+        img.data[k + 1] = Math.min(255, Math.pow(col.g, 1 / 2.2) * 255);
+        img.data[k + 2] = Math.min(255, Math.pow(col.b, 1 / 2.2) * 255);
+        img.data[k + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    map = new CanvasTexture(c);
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+  } else {
+    const col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const v = colorAt(pos.getX(i), pos.getZ(i), heights[i], 1);
+      col.set([v.r, v.g, v.b], i * 3);
+    }
+    g.setAttribute('color', new BufferAttribute(col, 3));
+  }
+  g.computeVertexNormals();
+  return { geo: g, map };
 }
 
 /* ------------------------------------------------------------------------------------------
@@ -299,13 +339,69 @@ function conifer() {
   return m;
 }
 
-const TREE_GEOS: Record<'broadleaf' | 'palm' | 'conifer', () => BufferGeometry> = { broadleaf, palm, conifer };
+/* Far versions: the same silhouette and colours in a tenth of the triangles. */
+function broadleafLo() {
+  const trunk = paint(new CylinderGeometry(0.24, 0.32, 3.2, 4, 1, true).translate(0, 1.6, 0).toNonIndexed(), '#5a4632');
+  const crown = new IcosahedronGeometry(2.6, 0).toNonIndexed();
+  const p = crown.attributes.position as BufferAttribute;
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.05, p.getY(i) * 0.9 + 4.7, p.getZ(i) * 1.05);
+  paint(crown, '#ffffff');
+  const c = crown.attributes.color as BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.min(1, Math.max(0, (p.getY(i) - 2.8) / 4));
+    const g = new Color('#2f4a22').lerp(new Color('#6f8f45'), t);
+    c.setXYZ(i, g.r, g.g, g.b);
+  }
+  const m = mergeGeometries([trunk, crown])!;
+  m.computeVertexNormals();
+  return m;
+}
+
+function palmLo() {
+  const parts: BufferGeometry[] = [];
+  const trunk = new CylinderGeometry(0.16, 0.26, 9, 4, 2, true).translate(0, 4.5, 0);
+  const tp = trunk.attributes.position as BufferAttribute;
+  for (let i = 0; i < tp.count; i++) tp.setX(i, tp.getX(i) + Math.pow(tp.getY(i) / 9, 2) * 0.9);
+  parts.push(paint(trunk.toNonIndexed(), '#7d6a4f'));
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    const frond = new PlaneGeometry(4.2, 1.1, 2, 1).toNonIndexed();
+    const fp = frond.attributes.position as BufferAttribute;
+    for (let i = 0; i < fp.count; i++) {
+      const u = (fp.getX(i) + 2.1) / 4.2;
+      const y = -u * u * 1.8 + u * 0.6;
+      const w = fp.getY(i) * (1 - u * 0.7);
+      const x = u * 4.2;
+      fp.setXYZ(i, x * Math.cos(a) - w * Math.sin(a) + 0.9, 9 + y, x * Math.sin(a) + w * Math.cos(a));
+    }
+    parts.push(paint(frond, k % 2 ? '#4e6e2c' : '#5f7f35'));
+  }
+  const m = mergeGeometries(parts)!;
+  m.computeVertexNormals();
+  return m;
+}
+
+function coniferLo() {
+  const trunk = paint(new CylinderGeometry(0.18, 0.25, 2, 4, 1, true).translate(0, 1, 0).toNonIndexed(), '#4d3b2a');
+  const cone = paint(new ConeGeometry(2.1, 7.4, 6, 1, true).translate(0, 5.3, 0).toNonIndexed(), '#2f4b27');
+  const m = mergeGeometries([trunk, cone])!;
+  m.computeVertexNormals();
+  return m;
+}
+
+type TreeKind = 'broadleaf' | 'palm' | 'conifer';
+const TREE_GEOS: Record<TreeKind, [() => BufferGeometry, () => BufferGeometry]> = {
+  broadleaf: [broadleaf, broadleafLo],
+  palm: [palm, palmLo],
+  conifer: [conifer, coniferLo],
+};
 const geoCache = new Map<string, BufferGeometry>();
-function treeGeo(kind: 'broadleaf' | 'palm' | 'conifer') {
-  let g = geoCache.get(kind);
+function treeGeo(kind: TreeKind, lo = false) {
+  const key = `${kind}:${lo ? 1 : 0}`;
+  let g = geoCache.get(key);
   if (!g) {
-    g = TREE_GEOS[kind]();
-    geoCache.set(kind, g);
+    g = TREE_GEOS[kind][lo ? 1 : 0]();
+    geoCache.set(key, g);
   }
   return g;
 }
@@ -317,31 +413,104 @@ export interface TreeSpot {
   s: number;
 }
 
-export function Trees({ spots, kind, tint = '#ffffff', autumn = 0, shadow = true }: { spots: TreeSpot[]; kind: 'broadleaf' | 'palm' | 'conifer'; tint?: string; autumn?: number; shadow?: boolean }) {
-  const ref = useRef<InstancedMesh>(null);
+/** Side of a tree cell, metres: each cell is one instanced batch the camera can cull. */
+const CELL = 700;
+/** Cells nearer than this draw the full tree; farther ones the low-poly one. */
+const NEAR = 600;
+/** Only cells nearer than this cast shadows (the sun's shadow camera covers about this much). */
+const SHADOW_NEAR = 520;
+
+interface TreeCellData {
+  spots: TreeSpot[];
+  cx: number;
+  cz: number;
+}
+
+/**
+ * Trees, instanced in square cells. A cell outside the view is skipped whole (each batch
+ * has its own bounding sphere), a far cell draws the low-poly tree, and only cells near the
+ * camera cast shadows. Thousands of trees then cost what a few hundred did.
+ */
+export function Trees({ spots, kind, tint = '#ffffff', autumn = 0, shadow = true, lod = 'auto' }: { spots: TreeSpot[]; kind: TreeKind; tint?: string; autumn?: number; shadow?: boolean; lod?: 'auto' | 'lo' }) {
   const mat = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: kind === 'palm' ? 2 : 0 }), [kind]);
+  useEffect(() => () => mat.dispose(), [mat]);
+  const cells = useMemo(() => {
+    const by = new Map<string, TreeCellData>();
+    for (const p of spots) {
+      const ix = Math.floor(p.x / CELL);
+      const iz = Math.floor(p.z / CELL);
+      const k = `${ix},${iz}`;
+      let c = by.get(k);
+      if (!c) by.set(k, (c = { spots: [], cx: (ix + 0.5) * CELL, cz: (iz + 0.5) * CELL }));
+      c.spots.push(p);
+    }
+    return [...by.values()];
+  }, [spots]);
+  const refs = useRef<(InstancedMesh | null)[]>([]);
+  const hi = treeGeo(kind, false);
+  const lo = treeGeo(kind, true);
+
   useLayoutEffect(() => {
-    const m = ref.current;
-    if (!m) return;
     const o = new Object3D();
     const c = new Color();
     const base = new Color(tint);
-    spots.forEach((p, i) => {
-      o.position.set(p.x, p.y - 0.2, p.z);
-      o.rotation.set(0, hash2(p.x, p.z) * Math.PI * 2, (hash2(p.z, p.x) - 0.5) * 0.08);
-      o.scale.setScalar(p.s);
-      o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
-      const h = hash2(p.x * 0.3, p.z * 0.7);
-      c.copy(base).multiplyScalar(0.75 + h * 0.45);
-      if (autumn && h > 0.75) c.multiply(new Color('#e0a050'));
-      m.setColorAt(i, c);
+    const warm = new Color('#e0a050');
+    cells.forEach((cell, ci) => {
+      const m = refs.current[ci];
+      if (!m) return;
+      cell.spots.forEach((p, i) => {
+        o.position.set(p.x, p.y - 0.2, p.z);
+        o.rotation.set(0, hash2(p.x, p.z) * Math.PI * 2, (hash2(p.z, p.x) - 0.5) * 0.08);
+        o.scale.setScalar(p.s);
+        o.updateMatrix();
+        m.setMatrixAt(i, o.matrix);
+        const h = hash2(p.x * 0.3, p.z * 0.7);
+        c.copy(base).multiplyScalar(0.75 + h * 0.45);
+        if (autumn && h > 0.75) c.multiply(warm);
+        m.setColorAt(i, c);
+      });
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      // Bounds from the instances, for culling. The low-poly tree fits inside the full one.
+      m.geometry = hi;
+      m.computeBoundingSphere();
+      m.geometry = lod === 'lo' ? lo : hi;
     });
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }, [spots, tint, autumn]);
+  }, [cells, tint, autumn, hi, lo, lod]);
+
+  // Level of detail and shadow casting by distance, re-decided a few times a second.
+  const tick = useRef(0);
+  useFrame(({ camera }) => {
+    if (tick.current++ % 8 !== 0) return;
+    const { x, z } = camera.position;
+    cells.forEach((cell, ci) => {
+      const m = refs.current[ci];
+      if (!m) return;
+      const d = Math.hypot(cell.cx - x, cell.cz - z) - CELL * 0.7;
+      const g = lod === 'lo' || d > NEAR ? lo : hi;
+      if (m.geometry !== g) m.geometry = g;
+      m.castShadow = shadow && d < SHADOW_NEAR;
+    });
+  });
+
   if (!spots.length) return null;
-  return <instancedMesh ref={ref} args={[treeGeo(kind), mat, spots.length]} castShadow={shadow} receiveShadow frustumCulled={false} />;
+  return (
+    <>
+      {cells.map((cell, ci) => (
+        <instancedMesh
+          key={`${cell.cx},${cell.cz}`}
+          ref={(m) => {
+            refs.current[ci] = m;
+          }}
+          args={[lod === 'lo' ? lo : hi, mat, cell.spots.length]}
+          // Cast from the start so the shadow shader compiles with the rest during warm-up;
+          // the frame loop then turns far cells off.
+          castShadow={shadow}
+          receiveShadow
+        />
+      ))}
+    </>
+  );
 }
 
 /** Scatter tree spots on a jittered grid where `ok` allows and the ground is dry land. */

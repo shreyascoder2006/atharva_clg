@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Batch } from '../batch';
 import {
   BoxGeometry,
   Color,
@@ -326,6 +327,7 @@ export function StsCrane({ job, plan, lamps, slow = 1 }: { job: CraneJob; plan: 
 
   return (
     <group position={[job.x, QUAY_Y, 0]}>
+      <Batch>
       {/* Legs, bogies, portal and sill beams. */}
       {legs.map(([x, z]) => (
         <group key={`${x}${z}`}>
@@ -396,6 +398,7 @@ export function StsCrane({ job, plan, lamps, slow = 1 }: { job: CraneJob; plan: 
           <boxGeometry args={[5, 0.4, 1.2]} />
         </mesh>
       ))}
+      </Batch>
 
       {/* Trolley, operator cab, ropes and spreader (in crane-local coordinates). */}
       <group ref={trolley}>
@@ -406,7 +409,7 @@ export function StsCrane({ job, plan, lamps, slow = 1 }: { job: CraneJob; plan: 
           <boxGeometry args={[2.6, 3, 3]} />
         </mesh>
         <group ref={ropes}>
-          {[-1.6, 1.6].flatMap((x) => [-0.6, 0.6].map((z) => <mesh key={`${x}${z}`} geometry={geo.rope} material={m.rope} position={[x, 0, z]} />))}
+          <Batch>{[-1.6, 1.6].flatMap((x) => [-0.6, 0.6].map((z) => <mesh key={`${x}${z}`} geometry={geo.rope} material={m.rope} position={[x, 0, z]} />))}</Batch>
         </group>
         <group ref={spreader}>
           <mesh material={m.yellow} position={[0, 0.45, 0]} castShadow>
@@ -445,6 +448,7 @@ function TerminalTruck({ m, boxRef }: { m: ReturnType<typeof useMats>; boxRef: (
   const boxMat = useMemo(() => m.box.clone(), [m.box]);
   return (
     <group>
+      <Batch>
       {/* Chassis rails and bolsters. */}
       <mesh material={m.dark} position={[0, 1.05, 0]} castShadow>
         <boxGeometry args={[12.4, 0.35, 1.1]} />
@@ -480,6 +484,7 @@ function TerminalTruck({ m, boxRef }: { m: ReturnType<typeof useMats>; boxRef: (
           )),
         )}
       </group>
+      </Batch>
       <mesh ref={boxRef} material={boxMat} position={[0, 1.45 + BOX.h / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[BOX.l40, BOX.h, BOX.w]} />
       </mesh>

@@ -12,7 +12,6 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { WebGLRenderer } from 'three';
 
 export interface GfxFailure {
   kind: 'lost' | 'shader' | 'black';
@@ -105,43 +104,95 @@ const PROBES: [number, number][] = [
   [0.5, 0.12],
 ];
 
-function frameIsLit(gl: WebGLRenderer, px: Uint8Array) {
-  const ctx = gl.getContext();
-  const w = ctx.drawingBufferWidth;
-  const h = ctx.drawingBufferHeight;
-  for (const [fx, fy] of PROBES) {
-    ctx.readPixels(Math.floor(w * fx), Math.floor(h * fy), 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px);
-    if (px[0] + px[1] + px[2] > 0) return true;
+/**
+ * Reads the probe pixels without stalling: `readPixels` into a pixel-pack buffer, a fence,
+ * and the bytes are collected a frame or more later once the GPU has passed the fence. A
+ * plain `readPixels` into client memory waits for the GPU to finish the whole frame, which
+ * on an integrated GPU froze the page for up to a second at every check.
+ */
+class PixelProbe {
+  private buf: WebGLBuffer | null = null;
+  private sync: WebGLSync | null = null;
+  private out = new Uint8Array(PROBES.length * 4);
+  constructor(private gl: WebGL2RenderingContext) {}
+
+  /** Queue a read of the current draw buffer. Returns false if one is still in flight. */
+  start() {
+    const g = this.gl;
+    if (this.sync) return false;
+    if (!this.buf) {
+      this.buf = g.createBuffer();
+      g.bindBuffer(g.PIXEL_PACK_BUFFER, this.buf);
+      g.bufferData(g.PIXEL_PACK_BUFFER, this.out.byteLength, g.STREAM_READ);
+    } else g.bindBuffer(g.PIXEL_PACK_BUFFER, this.buf);
+    const w = g.drawingBufferWidth;
+    const h = g.drawingBufferHeight;
+    PROBES.forEach(([fx, fy], i) => g.readPixels(Math.floor(w * fx), Math.floor(h * fy), 1, 1, g.RGBA, g.UNSIGNED_BYTE, i * 4));
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+    this.sync = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    g.flush();
+    return true;
   }
-  return false;
+
+  /** Whether the last queued frame had any lit probe; null while the GPU is not there yet. */
+  poll(): boolean | null {
+    const g = this.gl;
+    if (!this.sync) return null;
+    const st = g.clientWaitSync(this.sync, 0, 0);
+    if (st === g.TIMEOUT_EXPIRED) return null;
+    g.deleteSync(this.sync);
+    this.sync = null;
+    if (st === g.WAIT_FAILED) return true;
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, this.buf);
+    g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, this.out);
+    g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+    for (let i = 0; i < PROBES.length; i++) if (this.out[i * 4] + this.out[i * 4 + 1] + this.out[i * 4 + 2] > 0) return true;
+    return false;
+  }
+
+  dispose() {
+    const g = this.gl;
+    if (this.sync) g.deleteSync(this.sync);
+    if (this.buf) g.deleteBuffer(this.buf);
+    this.sync = null;
+    this.buf = null;
+  }
 }
 
 /**
- * Reads five pixels of the finished frame every 600 ms for the first 15 s, then every 5 s,
- * and reports after three black readings in a row. `post` reads after the composer has
- * drawn (useFrame priority 2); `scene` reads right after R3F's own render.
+ * Reads five pixels of a finished frame shortly after the view opens, every 600 ms until
+ * one frame shows light, and reports after three black readings in a row. Once a frame is
+ * lit the check stops for good: a black composer shows at once, and every readback, even
+ * an asynchronous one (see PixelProbe), costs Chrome a round trip to the GPU process that
+ * showed as a hitch. `post` reads after the composer has drawn (useFrame priority 2);
+ * `scene` reads right after R3F's own render.
  */
 export function LiveFrameGuard({ stage, onBlack }: { stage: 'post' | 'scene'; onBlack: () => void }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const px = useMemo(() => new Uint8Array(4), []);
+  const probe = useMemo(() => new PixelProbe(gl.getContext() as WebGL2RenderingContext), [gl]);
+  useEffect(() => () => probe.dispose(), [probe]);
   const state = useRef({ start: 0, next: 0, dark: 0 });
   const cb = useLatest(onBlack);
 
   const check = (afterRender: boolean) => {
     const c = state.current;
+    const lit = probe.poll();
+    if (lit !== null) {
+      if (lit) {
+        c.dark = 0;
+        c.next = Infinity; // Drawing fine: no more readbacks.
+        return;
+      } else if (++c.dark === 3) {
+        c.dark = -1e9; // Act once.
+        cb.current();
+      }
+    }
     const now = performance.now();
     if (!c.start) c.start = c.next = now + 800;
     if (now < c.next) return;
     if (afterRender && gl.getRenderTarget() !== null) return;
-    c.next = now + (now - c.start < 15000 ? 600 : 5000);
-    if (frameIsLit(gl, px)) {
-      c.dark = 0;
-      return;
-    }
-    if (++c.dark < 3) return;
-    c.dark = -1e9; // Act once.
-    cb.current();
+    if (probe.start()) c.next = now + 600;
   };
 
   useFrame(() => {

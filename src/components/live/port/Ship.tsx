@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Batch } from '../batch';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -287,6 +288,7 @@ export function Ship({ vessel, plan, lamps, quayX = 0 }: { vessel: LiveVessel; p
 
   return (
     <group position={[quayX, 0, plan.z]}>
+      <Batch>
       <mesh geometry={built.hull} material={mats.hull} castShadow receiveShadow />
       <mesh geometry={built.deckGeo} material={mats.deck} position={[0, DECK_Y, 0]} receiveShadow />
       {/* Forecastle and breakwater. */}
@@ -345,6 +347,7 @@ export function Ship({ vessel, plan, lamps, quayX = 0 }: { vessel: LiveVessel; p
         <sphereGeometry args={[0.4, 10, 8]} />
       </mesh>
       <MooringLines L={L} B={B} z={plan.z} material={mats.rope} />
+      </Batch>
     </group>
   );
 }

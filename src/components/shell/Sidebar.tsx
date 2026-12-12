@@ -169,7 +169,7 @@ export function Sidebar() {
           {(liveOpen || !expanded) && (
             <ul className="flex flex-col gap-0.5">
               {(expanded ? LIVE_VIEWS : LIVE_VIEWS.filter((v) => v.id === 'jnpt' || v.id === 'expressway')).map((v) => (
-                <li key={v.id}>
+                <li key={v.id} data-live-id={v.id}>
                   <NavItem
                     icon={v.kind === 'port' ? Ship : Truck}
                     label={v.name.split('·')[0].trim()}
