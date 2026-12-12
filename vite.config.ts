@@ -2,9 +2,25 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
+import type { Plugin } from 'vite';
+
+import { parseRequirementMiddleware } from './server/parseRequirement';
+
+/** POST /api/parse-requirement on the dev and preview servers. The Claude key never reaches the browser. */
+function autopilotApi(): Plugin {
+  return {
+    name: 'autopilot-api',
+    configureServer(server) {
+      server.middlewares.use(parseRequirementMiddleware());
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(parseRequirementMiddleware());
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), autopilotApi()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

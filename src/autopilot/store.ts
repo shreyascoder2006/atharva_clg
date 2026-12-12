@@ -81,9 +81,14 @@ export const EMPTY_WORKSPACE: Workspace = {
 
 export interface Brief {
   text: string;
+  /** As parsed (or as edited in the brief card), before the follow-up answers. */
+  base: ShipmentIntent | null;
+  /** base with the answers applied: what the planner uses. */
   intent: ShipmentIntent | null;
   answers: Answers;
   source: 'claude' | 'offline' | null;
+  /** Why the offline parser was used. */
+  reason: string | null;
   parsing: boolean;
   error: string | null;
 }
@@ -137,7 +142,7 @@ let logId = 0;
 export const useAutopilot = create<AutopilotState>()((set, get) => ({
   chatOpen: false,
   summaryOpen: false,
-  brief: { text: '', intent: null, answers: {}, source: null, parsing: false, error: null },
+  brief: { text: '', base: null, intent: null, answers: {}, source: null, reason: null, parsing: false, error: null },
   status: 'idle',
   speed: 1,
   demo: false,

@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ClipboardList, Navigation, Radio, Sparkles, X } from 'lucide-react';
 import clsx from 'clsx';
 
-import { getEngine, simulatedActive, startRun } from '@/autopilot/controller';
+import { disposeRun, getEngine, simulatedActive, startRun } from '@/autopilot/controller';
 import { useAutopilotTarget } from '@/autopilot/registry';
 import { isActive, useAutopilot } from '@/autopilot/store';
 import { T } from '@/autopilot/targets';
@@ -94,14 +94,19 @@ function Panel() {
 
 function AfterRun() {
   const status = useAutopilot((s) => s.status);
-  const resetRun = useAutopilot((s) => s.resetRun);
+  const newBrief = () => {
+    disposeRun();
+    const s = useAutopilot.getState();
+    s.resetRun();
+    s.setBrief({ text: '', base: null, intent: null, answers: {}, source: null, reason: null, parsing: false, error: null });
+  };
   return (
     <div className="flex items-center gap-2 border-t border-hairline px-4 py-2.5 text-[12px]" data-autopilot-ui>
       <span className="text-subtle">{status === 'done' ? 'Mission complete.' : status === 'stopped' ? 'Stopped.' : 'The run ended with an error.'}</span>
       <button className="ml-auto rounded-lg px-2.5 py-1.5 font-semibold text-cobalt hover:bg-cobalt-soft" onClick={() => startRun()}>
         Run again
       </button>
-      <button className="rounded-lg px-2.5 py-1.5 font-semibold text-muted hover:bg-slate-900/5" onClick={resetRun}>
+      <button className="rounded-lg px-2.5 py-1.5 font-semibold text-muted hover:bg-slate-900/5" onClick={newBrief}>
         New brief
       </button>
     </div>
@@ -191,8 +196,13 @@ function useRunKeys() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useAutopilot.getState();
-      if (!isActive(s.status)) return;
       const el = e.target as HTMLElement;
+      if (!isActive(s.status)) {
+        // Esc closes the summary, else the panel, when nothing is running.
+        if (e.key === 'Escape' && s.summaryOpen) return s.setSummaryOpen(false);
+        if (e.key === 'Escape' && s.chatOpen && !s.summaryOpen && !s.ws.reviewOpen && el.closest('[data-autopilot-ui]')) s.setChatOpen(false);
+        return;
+      }
       if (el.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === ' ' && !el.closest('button, [role="radio"]') && s.status !== 'awaitingApproval') {
         e.preventDefault();

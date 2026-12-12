@@ -31,4 +31,11 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // The Claude SDK and its credentials live on the server only.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['@anthropic-ai/*'], message: 'The Anthropic SDK is server-only (server/). The browser calls /api/parse-requirement.' }] }],
+    },
+  },
 );

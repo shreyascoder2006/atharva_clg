@@ -58,6 +58,15 @@ export interface Script {
   requests: Partial<Record<GateId, GateRequest>>;
 }
 
+const CATEGORY_NAME: Record<ShipmentIntent['cargoCategory'], string> = {
+  general: 'general cargo',
+  defence_military: 'defence / military (controlled)',
+  explosives: 'explosives',
+  hazardous: 'hazardous',
+  perishable: 'perishable',
+  pharma: 'pharma',
+};
+
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 function placeLine(p: { name: string; locode: string | null } | null) {
@@ -111,7 +120,7 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
   go('shipments');
   steps.push({ kind: 'click', target: T.shipments.newConsignment, label: 'New consignment' });
   steps.push({ kind: 'type', target: T.consignment.commodity, text: intent.commodity, label: 'Commodity' });
-  steps.push({ kind: 'select', target: T.consignment.category, value: intent.cargoCategory, label: 'Cargo category' });
+  steps.push({ kind: 'select', target: T.consignment.category, value: intent.cargoCategory, label: `category: ${CATEGORY_NAME[intent.cargoCategory]}` });
   steps.push({ kind: 'type', target: T.consignment.tonnes, text: String(plan.tonnes), label: 'Tonnes' });
   steps.push({ kind: 'select', target: T.consignment.units, value: units.kind, label: unitLine });
   steps.push({ kind: 'type', target: T.consignment.origin, text: `${intent.origin?.name ?? ''} ${intent.origin?.kind ?? ''}`.trim(), label: 'Origin' });

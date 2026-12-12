@@ -1,6 +1,6 @@
 import { startRun } from '@/autopilot/controller';
 import { GOLDEN_TEXT } from '@/autopilot/golden';
-import { localParse } from '@/autopilot/localParser';
+import { applyAnswers, localParse } from '@/autopilot/localParser';
 import { useAutopilot, type Speed } from '@/autopilot/store';
 import type { Answers } from '@/autopilot/types';
 
@@ -15,7 +15,8 @@ const SPEEDS: Speed[] = [0.5, 1, 2, 4, 8];
 export function bootDemo(speed?: number) {
   const s = useAutopilot.getState();
   const answers = DEMO_ANSWERS;
-  s.setBrief({ text: GOLDEN_TEXT, intent: localParse(GOLDEN_TEXT, answers), answers, source: 'offline', parsing: false, error: null });
+  const base = localParse(GOLDEN_TEXT);
+  s.setBrief({ text: GOLDEN_TEXT, base, intent: applyAnswers(base, answers), answers, source: 'offline', reason: 'Demo mode uses the offline parser, so it always replays the same way', parsing: false, error: null });
   s.patch({ demo: true, chatOpen: true });
   if (speed && SPEEDS.includes(speed as Speed)) s.setSpeed(speed as Speed);
   // Let the first frame paint before the cursor starts moving.

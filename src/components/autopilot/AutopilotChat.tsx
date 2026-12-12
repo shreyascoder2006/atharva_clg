@@ -1,18 +1,99 @@
 /**
- * The autopilot's chat: describe a shipment, check the brief, start. (Placeholder until the
- * brief card lands; for now it offers the demo mission.)
+ * The autopilot's chat: describe a shipment, answer up to four follow-ups, check the
+ * brief, start. Enter sends, Shift+Enter adds a line.
  */
-import { Play } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowUp, Loader2, Play } from 'lucide-react';
 
-import { primaryBtn } from './fields';
+import { EXAMPLES } from '@/autopilot/golden';
+import { parseRequirement } from '@/autopilot/parseRequirement';
+import { useAutopilot } from '@/autopilot/store';
 import { bootDemo } from './boot';
+import { BriefCard } from './BriefCard';
 
 export function AutopilotChat() {
+  const brief = useAutopilot((s) => s.brief);
+  const setBrief = useAutopilot((s) => s.setBrief);
+  const [draft, setDraft] = useState('');
+
+  const submit = async (text: string) => {
+    const t = text.trim();
+    if (!t || brief.parsing) return;
+    setDraft('');
+    setBrief({ text: t, base: null, intent: null, answers: {}, source: null, reason: null, parsing: true, error: null });
+    const out = await parseRequirement(t);
+    // Ignore a reply for a brief the user has since replaced.
+    if (useAutopilot.getState().brief.text !== t) return;
+    setBrief({ base: out.intent, intent: out.intent, source: out.source, reason: out.reason ?? null, parsing: false });
+  };
+
   return (
-    <div className="px-4 py-5 text-[13px] text-muted">
-      <p>Describe a shipment in plain English and the autopilot plans it, then shows you each step in the real screens. Nothing is sent without your approval.</p>
-      <button className={`${primaryBtn} mt-4`} onClick={() => bootDemo()}>
-        <Play size={14} /> Run the demo mission
+    <div className="flex min-h-full flex-col">
+      <div className="flex-1 space-y-3 px-4 py-4">
+        {!brief.text ? (
+          <EmptyState onPick={(t) => void submit(t)} />
+        ) : (
+          <>
+            <div className="ml-6 rounded-2xl rounded-br-md bg-cobalt-soft px-3 py-2 text-[12.5px] text-ink">{brief.text}</div>
+            {brief.parsing ? (
+              <div className="flex items-center gap-2 text-[12px] text-subtle" role="status">
+                <Loader2 size={13} className="animate-spin" /> Reading your request…
+              </div>
+            ) : (
+              brief.intent && <BriefCard />
+            )}
+          </>
+        )}
+      </div>
+      <form
+        className="sticky bottom-0 border-t border-hairline bg-paper/70 p-3 backdrop-blur"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit(draft);
+        }}
+      >
+        <label className="sr-only" htmlFor="ap-input">
+          Describe a shipment
+        </label>
+        <div className="flex items-end gap-2 rounded-2xl bg-paper p-1.5 shadow-[inset_0_0_0_1px_var(--hud-ring)] focus-within:shadow-[inset_0_0_0_1.5px_var(--color-cobalt)]">
+          <textarea
+            id="ap-input"
+            rows={2}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void submit(draft);
+              }
+            }}
+            placeholder={brief.text ? 'Describe another shipment…' : 'e.g. Export 20 t of valves from Pune to Hamburg by sea'}
+            className="max-h-32 min-h-[40px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[13px] text-ink outline-none placeholder:text-subtle"
+          />
+          <button type="submit" aria-label="Send" disabled={!draft.trim() || brief.parsing} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gold text-gold-ink disabled:opacity-40">
+            <ArrowUp size={16} />
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function EmptyState({ onPick }: { onPick: (t: string) => void }) {
+  return (
+    <div className="text-[13px] text-muted">
+      <p className="text-ink">Describe a shipment in plain English.</p>
+      <p className="mt-1">The autopilot plans the legs, partners and paperwork, then shows you each step in the real screens. Nothing is sent to anyone until you approve it, one stage at a time.</p>
+      <div className="mt-4 space-y-1.5">
+        <div className="eyebrow text-[10px] text-subtle">Try one</div>
+        {EXAMPLES.map((t) => (
+          <button key={t} onClick={() => onPick(t)} className="block w-full rounded-xl px-3 py-2 text-left text-[12px] leading-snug text-ink shadow-[inset_0_0_0_1px_var(--hud-ring)] transition-colors hover:bg-slate-900/[0.04]">
+            <span className="line-clamp-2">{t}</span>
+          </button>
+        ))}
+      </div>
+      <button className="mt-4 inline-flex items-center gap-1.5 text-[12px] font-semibold text-cobalt hover:underline" onClick={() => bootDemo()}>
+        <Play size={12} /> Or watch the demo mission
       </button>
     </div>
   );

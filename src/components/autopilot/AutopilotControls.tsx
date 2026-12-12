@@ -5,7 +5,7 @@
 import { Pause, Play, RotateCw, SkipForward, Square } from 'lucide-react';
 import clsx from 'clsx';
 
-import { getEngine, getScript } from '@/autopilot/controller';
+import { getEngine } from '@/autopilot/controller';
 import { useAutopilot, type Speed } from '@/autopilot/store';
 import { confirmStop, STAGE_TITLE } from './ui';
 
@@ -19,7 +19,6 @@ export function AutopilotControls() {
   const stage = useAutopilot((s) => s.stage);
   const step = useAutopilot((s) => s.stepIndex);
   const count = useAutopilot((s) => s.stepCount);
-  const stages = getScript()?.plan.stages.length ?? 0;
   const live = status === 'running' || status === 'paused' || status === 'awaitingApproval';
   if (!live) return null;
   const engine = getEngine();
@@ -47,7 +46,6 @@ export function AutopilotControls() {
       <div className="mb-2 flex items-center justify-between gap-2 text-[11px] text-subtle">
         <span className="truncate">
           {stage ? STAGE_TITLE[stage] : 'Starting'}
-          {stages ? ` · ${stages} stages` : ''}
         </span>
         <span className="num shrink-0">{Math.min(100, Math.round((step / Math.max(1, count)) * 100))}%</span>
       </div>
