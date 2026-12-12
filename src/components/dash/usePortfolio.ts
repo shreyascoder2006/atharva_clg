@@ -224,8 +224,8 @@ export function customRow(c: CustomShipment, nowH: number): PortfolioRow {
       id: c.id,
       live: null,
       custom: true,
-      origin: lane.origin,
-      destination: lane.destination,
+      origin: c.consignment?.origin ?? lane.origin,
+      destination: c.consignment?.destination ?? lane.destination,
       destTz: lane.destTz,
       direction: 'Export',
       cleared: false,
@@ -237,7 +237,9 @@ export function customRow(c: CustomShipment, nowH: number): PortfolioRow {
       hsCode: lane.hsCode,
       carrier: lane.carrier,
       forwarder: c.forwarder,
-      baton: { role: 'forwarder', initials: initials(c.forwarder), person: c.forwarder, task: 'Confirm pickup slot · open Shipping Bill draft', projected: false },
+      baton: c.consignment
+        ? { role: 'exporter', initials: initials(c.exporter), person: c.exporter, task: c.consignment.controlled ? 'Upload export licences · compare RFQ replies' : 'Compare RFQ replies · book', projected: false }
+        : { role: 'forwarder', initials: initials(c.forwarder), person: c.forwarder, task: 'Confirm pickup slot · open Shipping Bill draft', projected: false },
       costs: {
         freight,
         customs: 190,
@@ -254,6 +256,7 @@ export function customRow(c: CustomShipment, nowH: number): PortfolioRow {
     c.endH,
     c.createdH,
     nowH,
+    c.consignment ? { tone: 'amber', label: c.consignment.controlled ? 'Planned · licence pending' : 'Planned · not booked', alert: false } : undefined,
   );
 }
 

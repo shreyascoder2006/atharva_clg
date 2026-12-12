@@ -1,0 +1,182 @@
+/**
+ * useAutopilot: everything about the Shipment Autopilot, kept out of the main store.
+ *
+ * Three parts: the brief (what the user asked for), the run (what the engine is doing),
+ * and the workspace (the state of the controls the autopilot drives: the provider
+ * directory, the compliance tab, the consignment form). The workspace lives here, not
+ * in component state, so a page can unmount mid-run and come back as it was.
+ */
+import { create } from 'zustand';
+
+import type { Capability } from '@/data/providers';
+import type { GateRequest } from './script';
+import type { Answers, GateId, OnCarriageMode, ProviderCategory, ShipmentIntent, StageId } from './types';
+
+export type RunStatus = 'idle' | 'running' | 'paused' | 'awaitingApproval' | 'done' | 'stopped' | 'error';
+export type Speed = 0.5 | 1 | 2 | 4 | 8;
+export type PauseReason = { kind: 'user' } | { kind: 'outside' } | { kind: 'target'; target: string; label: string } | { kind: 'error'; message: string };
+
+export type LogKind = 'stage' | 'action' | 'narrate' | 'gate' | 'send' | 'reply' | 'warn' | 'done';
+export interface LogEntry {
+  id: number;
+  at: number;
+  kind: LogKind;
+  stage: StageId | null;
+  text: string;
+}
+
+export type ReplyStatus = 'sent' | 'accepted' | 'quoted' | 'declined';
+export interface OutboundRequest {
+  id: string;
+  gate: GateId;
+  providerId: string;
+  providerName: string;
+  category: ProviderCategory;
+  units?: number;
+  sentAt: number;
+  status: ReplyStatus;
+  reply?: { priceUsd?: number; transitDays?: number; note: string; at: number };
+  /** Every reply on the demo network is simulated, and says so. */
+  simulated: boolean;
+}
+
+export type DirTab = 'marketplace' | ProviderCategory;
+export type DocsTab = 'vault' | 'compliance';
+
+export interface Workspace {
+  dirTab: DirTab;
+  from: string;
+  to: string;
+  needs: Capability[];
+  quantity: string;
+  picks: string[];
+  onCarriage: OnCarriageMode;
+  reviewOpen: boolean;
+  docsTab: DocsTab;
+  profile: { iec: string; gstin: string; adCode: string; lut: string };
+  drafted: string[];
+  uploaded: Record<string, string>;
+  consignmentOpen: boolean;
+  consignment: { commodity: string; category: string; tonnes: string; units: string; origin: string; destination: string };
+  consignmentId: string | null;
+}
+
+export const EMPTY_WORKSPACE: Workspace = {
+  dirTab: 'marketplace',
+  from: '',
+  to: '',
+  needs: [],
+  quantity: '',
+  picks: [],
+  onCarriage: 'inland_waterway_seine',
+  reviewOpen: false,
+  docsTab: 'vault',
+  profile: { iec: '', gstin: '', adCode: '', lut: '' },
+  drafted: [],
+  uploaded: {},
+  consignmentOpen: false,
+  consignment: { commodity: '', category: 'general', tonnes: '', units: 'container20', origin: '', destination: '' },
+  consignmentId: null,
+};
+
+export interface Brief {
+  text: string;
+  intent: ShipmentIntent | null;
+  answers: Answers;
+  source: 'claude' | 'offline' | null;
+  parsing: boolean;
+  error: string | null;
+}
+
+export interface CursorState {
+  x: number;
+  y: number;
+  visible: boolean;
+  label: string;
+  /** Increments on each click, for the ripple. */
+  clicks: number;
+  target: string | null;
+}
+
+export interface AutopilotState {
+  chatOpen: boolean;
+  summaryOpen: boolean;
+  brief: Brief;
+  status: RunStatus;
+  speed: Speed;
+  demo: boolean;
+  stage: StageId | null;
+  stepIndex: number;
+  stepCount: number;
+  pause: PauseReason | null;
+  gate: GateRequest | null;
+  approved: GateId[];
+  skippedGates: GateId[];
+  log: LogEntry[];
+  outbound: OutboundRequest[];
+  cursor: CursorState;
+  ws: Workspace;
+
+  setChatOpen: (open: boolean) => void;
+  setSummaryOpen: (open: boolean) => void;
+  setBrief: (b: Partial<Brief>) => void;
+  setSpeed: (s: Speed) => void;
+  patch: (p: Partial<AutopilotState>) => void;
+  setWs: (p: Partial<Workspace> | ((w: Workspace) => Partial<Workspace>)) => void;
+  log_: (kind: LogKind, text: string) => void;
+  addOutbound: (r: OutboundRequest[]) => void;
+  updateOutbound: (id: string, p: Partial<OutboundRequest>) => void;
+  setCursor: (p: Partial<CursorState>) => void;
+  resetRun: () => void;
+}
+
+let logId = 0;
+
+export const useAutopilot = create<AutopilotState>()((set, get) => ({
+  chatOpen: false,
+  summaryOpen: false,
+  brief: { text: '', intent: null, answers: {}, source: null, parsing: false, error: null },
+  status: 'idle',
+  speed: 1,
+  demo: false,
+  stage: null,
+  stepIndex: 0,
+  stepCount: 0,
+  pause: null,
+  gate: null,
+  approved: [],
+  skippedGates: [],
+  log: [],
+  outbound: [],
+  cursor: { x: -100, y: -100, visible: false, label: '', clicks: 0, target: null },
+  ws: EMPTY_WORKSPACE,
+
+  setChatOpen: (chatOpen) => set({ chatOpen }),
+  setSummaryOpen: (summaryOpen) => set({ summaryOpen }),
+  setBrief: (b) => set((s) => ({ brief: { ...s.brief, ...b } })),
+  setSpeed: (speed) => set({ speed }),
+  patch: (p) => set(p),
+  setWs: (p) => set((s) => ({ ws: { ...s.ws, ...(typeof p === 'function' ? p(s.ws) : p) } })),
+  log_: (kind, text) => set((s) => ({ log: [...s.log, { id: ++logId, at: Date.now(), kind, stage: s.stage, text }] })),
+  addOutbound: (r) => set((s) => ({ outbound: [...s.outbound, ...r] })),
+  updateOutbound: (id, p) => set((s) => ({ outbound: s.outbound.map((o) => (o.id === id ? { ...o, ...p } : o)) })),
+  setCursor: (p) => set((s) => ({ cursor: { ...s.cursor, ...p } })),
+  resetRun: () =>
+    set({
+      status: 'idle',
+      stage: null,
+      stepIndex: 0,
+      stepCount: 0,
+      pause: null,
+      gate: null,
+      approved: [],
+      skippedGates: [],
+      log: [],
+      outbound: [],
+      summaryOpen: false,
+      cursor: { ...get().cursor, visible: false, target: null },
+      ws: { ...EMPTY_WORKSPACE },
+    }),
+}));
+
+export const isActive = (s: RunStatus) => s === 'running' || s === 'paused' || s === 'awaitingApproval';

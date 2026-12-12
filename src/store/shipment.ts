@@ -149,6 +149,16 @@ export interface NewShipmentInput {
   forwarder: string;
 }
 
+export interface ConsignmentInput {
+  cargo: string;
+  category: string;
+  tonnes: number;
+  units: string;
+  origin: string;
+  destination: string;
+  controlled: boolean;
+}
+
 /** Camera target for a watch-list shipment, which rides an ambient corridor. */
 export interface CorridorFocus {
   shipmentId: string;
@@ -227,6 +237,8 @@ export interface ShipmentState extends Facts {
   assignPartner: (partner: PartnerId) => void;
   /** Book a shipment on a lane template; returns its id. */
   createShipment: (input: NewShipmentInput) => string;
+  /** A consignment the Shipment Autopilot planned: in Fleet Command and on the globe, but not booked. */
+  createConsignment: (input: ConsignmentInput) => string;
   setChannel: (channel: ChannelId) => void;
   markRead: (channel: ChannelId) => void;
   /** Post as the active role. Chips ride along as attachments; an intent picks who answers. */
@@ -539,6 +551,33 @@ export const useShipment = create<ShipmentState>((set, get) => {
         chips: [{ kind: 'milestone', label: 'Booking confirmed', tone: 'cobalt' }],
       });
       get().pushToast({ tone: 'emerald', title: `${id} booked · ${lane.label}`, body: 'The new corridor is drawn on the 3D globe. Pickup is scheduled and the baton is with the forwarder.' });
+      return id;
+    },
+    createConsignment: (input) => {
+      const s = get();
+      const lane = LANE_BY_ID['innsa-leh'];
+      const id = `SHP-2611-${String(540 + s.customShipments.length).padStart(4, '0')}`;
+      const startH = s.nowH + lane.leadH;
+      const shipment: CustomShipment = {
+        id,
+        laneId: lane.id,
+        cargo: input.cargo,
+        grossKg: Math.round(input.tonnes * 1000),
+        valueUsd: 0,
+        exporter: ROLES.exporter.org,
+        forwarder: 'Not appointed',
+        createdH: s.nowH,
+        startH,
+        endH: startH + lane.transitH,
+        consignment: { category: input.category, units: input.units, origin: input.origin, destination: input.destination, controlled: input.controlled },
+      };
+      set({ customShipments: [...s.customShipments, shipment] });
+      feed('exporter', `${id} consignment planned · ${input.origin} → ${input.destination} · ${input.cargo}`, 'cobalt');
+      get().pushToast({
+        tone: 'cobalt',
+        title: `${id} consignment created`,
+        body: input.controlled ? 'Planned, not booked. Booking and dispatch stay disabled until the export licences are in.' : 'Planned, not booked. It is in Fleet Command and on the globe.',
+      });
       return id;
     },
     assignPartner: (pid) => {

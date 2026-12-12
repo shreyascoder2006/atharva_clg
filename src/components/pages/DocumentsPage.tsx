@@ -18,7 +18,11 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
-import { Card, DashPage, Pill, RoleBadge, ShipmentPicker } from '@/components/dash/kit';
+import { Card, DashPage, Pill, RoleBadge, Segmented, ShipmentPicker } from '@/components/dash/kit';
+import { ComplianceTab } from '@/components/autopilot/ComplianceTab';
+import { useAutopilotTarget } from '@/autopilot/registry';
+import { useAutopilot, type DocsTab } from '@/autopilot/store';
+import { T } from '@/autopilot/targets';
 import { XrayStudio } from '@/components/xray/DocXrayModal';
 import { FLEET } from '@/data/fleet';
 import { FLAGSHIP, ROLE_ORDER, ROLES, type Access, type DocMeta, type Role, type ShipmentId } from '@/data/shipment';
@@ -32,20 +36,41 @@ import { partyOf, useScheduleFor, useShipment, type ShipmentState } from '@/stor
 export default function DocumentsPage() {
   const id = useShipment((s) => s.selected);
   const setView = useShipment((s) => s.setView);
+  const tab = useAutopilot((s) => s.ws.docsTab);
+  const setTab = (v: DocsTab) => useAutopilot.getState().setWs({ docsTab: v });
+  const tabRef = useAutopilotTarget<HTMLDivElement>(T.documents.tab, { select: (v) => (v === 'vault' || v === 'compliance') && setTab(v) });
   return (
     <DashPage
       view="documents"
       subtitle="One vault for every trade document. AI X-Ray reconciles key fields across documents, RBAC decides who sees what, and every signature is chained by SHA-256."
-      actions={<ShipmentPicker />}
+      actions={tab === 'vault' ? <ShipmentPicker /> : undefined}
     >
-      <section className="glass overflow-hidden rounded-[20px]">
-        <XrayStudio key={id} shipment={id} onContinue={() => setView('tower')} />
-      </section>
-
-      <div className="mt-4 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 max-[1180px]:grid-cols-1">
-        <DocumentMatrix id={id} />
-        <ChainOfCustody id={id} />
+      <div ref={tabRef} className="mb-4 w-fit">
+        <Segmented
+          id="docs-tab"
+          label="Documents view"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'vault', label: 'Vault & X-Ray' },
+            { value: 'compliance', label: 'Compliance' },
+          ]}
+        />
       </div>
+      {tab === 'compliance' ? (
+        <ComplianceTab />
+      ) : (
+        <>
+          <section className="glass overflow-hidden rounded-[20px]">
+            <XrayStudio key={id} shipment={id} onContinue={() => setView('tower')} />
+          </section>
+
+          <div className="mt-4 grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 max-[1180px]:grid-cols-1">
+            <DocumentMatrix id={id} />
+            <ChainOfCustody id={id} />
+          </div>
+        </>
+      )}
     </DashPage>
   );
 }

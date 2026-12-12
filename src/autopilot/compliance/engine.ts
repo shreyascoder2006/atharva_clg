@@ -54,7 +54,7 @@ export interface Evidence {
 export function evaluate(intent: ShipmentIntent, answers: Answers = {}, ev: Evidence = {}): ComplianceReport {
   const on = triggers(intent, answers);
   const items = RULES.filter((r) => on.has(r.appliesWhen)).map((rule): ComplianceItem => {
-    if (ev.uploaded?.has(rule.id)) return { rule, status: 'uploaded', display: `${rule.document?.name ?? rule.title} uploaded`, blocksDispatch: false };
+    if (ev.uploaded?.has(rule.id)) return { rule, status: 'uploaded', display: 'Uploaded, not verified by the platform', blocksDispatch: false };
     if (rule.fields) {
       const vals = rule.fields.map((f) => ev.profile?.[f]).filter(Boolean) as string[];
       const ok = vals.length === rule.fields.length;

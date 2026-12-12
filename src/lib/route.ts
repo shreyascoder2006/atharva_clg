@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 
-import { LANES } from '@/data/lanes';
+import { CONSIGNMENT_LANES, LANES } from '@/data/lanes';
 import { ROUTES, type Mode, type RouteDef, type RouteId } from '@/data/shipment';
 import { EARTH_RADIUS_KM, haversineKm, latLonToVector3, slerpLatLon } from '@/lib/geo';
 
@@ -112,7 +112,7 @@ const cache = new Map<RouteId, RouteGeom>();
  * Routes that exist only at runtime: the lanes a shipment can be booked on from the
  * Shipments dashboard. Their ids are not static RouteIds, so they are cast at the edge.
  */
-const dynamic = new Map<string, RouteDef>(LANES.map((l) => [l.route.id, l.route]));
+const dynamic = new Map<string, RouteDef>([...LANES, ...CONSIGNMENT_LANES].map((l) => [l.route.id, l.route]));
 
 export function registerRoute(def: RouteDef): RouteId {
   dynamic.set(def.id, def);

@@ -152,7 +152,40 @@ export const LANES: LaneTemplate[] = [
   },
 ];
 
-export const LANE_BY_ID = Object.fromEntries(LANES.map((l) => [l.id, l])) as Record<string, LaneTemplate>;
+/**
+ * Lanes used by consignments the Shipment Autopilot creates. Not offered in the
+ * "+ New Shipment" modal, which books general cargo on the templates above.
+ */
+export const CONSIGNMENT_LANES: LaneTemplate[] = [
+  {
+    id: 'innsa-leh',
+    label: 'Nhava Sheva → Le Havre',
+    origin: 'Rajkot',
+    destination: 'Paris (via Le Havre)',
+    destTz: 'Europe/Paris',
+    mode: 'sea',
+    roadKm: 760,
+    roadFrom: 'Rajkot',
+    route: {
+      id: 'lane-innsa-leh',
+      mode: 'sea',
+      label: 'JNPT → Suez → Le Havre',
+      windiness: 1,
+      liftScale: 0.8,
+      waypoints: [...suez.waypoints.slice(0, 30), [49.62, -0.9], [49.48, 0.11]],
+      touchdowns: [0, 6, 13, 22, 31],
+    },
+    transitH: 27 * 24,
+    leadH: 30 * 24,
+    cargo: 'Consignment',
+    hsCode: 'To be confirmed',
+    carrier: 'Not booked (RFQ stage)',
+    ratePerKg: 0.09,
+    focus: { cam: [32, 28], camR: 3.3 },
+  },
+];
+
+export const LANE_BY_ID = Object.fromEntries([...LANES, ...CONSIGNMENT_LANES].map((l) => [l.id, l])) as Record<string, LaneTemplate>;
 
 /** A shipment booked from the "+ New Shipment" modal. */
 export interface CustomShipment {
@@ -166,4 +199,15 @@ export interface CustomShipment {
   createdH: number;
   startH: number;
   endH: number;
+  /** Set for a consignment the autopilot created: planned, not booked. */
+  consignment?: ConsignmentInfo;
+}
+
+export interface ConsignmentInfo {
+  category: string;
+  units: string;
+  origin: string;
+  destination: string;
+  /** Controlled cargo: never booked or dispatched while licences are pending. */
+  controlled: boolean;
 }

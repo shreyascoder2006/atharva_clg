@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Award, BadgeCheck, Check, Clock, Gauge, Leaf, Lock, ShieldCheck, Sparkles, Star, Timer, TrendingDown, Zap } from 'lucide-react';
 
-import { Bar, Card, DashPage, Pill, RadialGauge, ShipmentPicker } from '@/components/dash/kit';
+import { Bar, Card, DashPage, Pill, RadialGauge, Segmented, ShipmentPicker } from '@/components/dash/kit';
+import { ProviderDirectory } from '@/components/autopilot/ProviderDirectory';
+import { useAutopilotTarget } from '@/autopilot/registry';
+import { useAutopilot, type DirTab } from '@/autopilot/store';
+import { T } from '@/autopilot/targets';
 import { COSTS } from '@/data/finance';
 import { FLEET } from '@/data/fleet';
 import {
@@ -46,7 +50,40 @@ function useAssignLock(): string | null {
   return st === 'released' ? 'Freight already executed. Reassignment applies to the next booking.' : null;
 }
 
+const TABS: { value: DirTab; label: string }[] = [
+  { value: 'marketplace', label: 'Forwarder marketplace' },
+  { value: 'transporter', label: 'Transporters' },
+  { value: 'customs_broker', label: 'Customs brokers' },
+  { value: 'forwarder', label: 'Freight forwarders' },
+  { value: 'shipping_line', label: 'Shipping lines' },
+  { value: 'barge', label: 'Barge' },
+  { value: 'warehouse', label: 'Warehouses' },
+];
+
 export default function PartnersPage() {
+  const tab = useAutopilot((s) => s.ws.dirTab);
+  // A new tab starts with clean filters; selections carry over (one RFQ can span forwarders and lines).
+  const setTab = (dirTab: DirTab) => useAutopilot.getState().setWs((w) => (w.dirTab === dirTab ? {} : { dirTab, from: '', to: '', needs: [], quantity: '' }));
+  const tabRef = useAutopilotTarget<HTMLDivElement>(T.partners.tab, { select: (v) => TABS.some((t) => t.value === v) && setTab(v as DirTab) });
+  return (
+    <DashPage
+      view="partners"
+      subtitle={
+        tab === 'marketplace'
+          ? 'Live bids from vetted forwarders for the active shipment, scored on reliability, customs speed, demurrage and carbon. Assigning one rewires escrow, documents and comms.'
+          : 'The demo partner network: transporters and owner-drivers, customs brokers, forwarders, lines and warehouses. Filter, select, and send one request for quotes after you approve it.'
+      }
+      actions={tab === 'marketplace' ? <ShipmentPicker /> : undefined}
+    >
+      <div ref={tabRef} className="mb-4 max-w-full">
+        <Segmented id="partners-tab" label="Partner type" value={tab} onChange={setTab} options={TABS} />
+      </div>
+      {tab === 'marketplace' ? <Marketplace /> : <ProviderDirectory category={tab} />}
+    </DashPage>
+  );
+}
+
+function Marketplace() {
   const id = useShipment((s) => s.selected);
   const assigned = useShipment((s) => s.assignments[s.selected]);
   const quotes = QUOTES[id];
@@ -57,11 +94,7 @@ export default function PartnersPage() {
   const scored = scoreQuotes(quotes, weights);
 
   return (
-    <DashPage
-      view="partners"
-      subtitle="Live bids from vetted forwarders for the active shipment, scored on reliability, customs speed, demurrage and carbon. Assigning one rewires escrow, documents and comms."
-      actions={<ShipmentPicker />}
-    >
+    <>
       <CurrentPartner />
 
       <div className="mt-4 flex items-baseline justify-between">
@@ -96,7 +129,7 @@ export default function PartnersPage() {
       <p className="mt-3 text-[11px] text-subtle">
         Partner names are used for illustration only. Quotes, scores, contacts and volumes are demo data, not real carrier performance.
       </p>
-    </DashPage>
+    </>
   );
 }
 

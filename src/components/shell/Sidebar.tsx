@@ -1,3 +1,5 @@
+import { useAutopilotTarget } from '@/autopilot/registry';
+import { T } from '@/autopilot/targets';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -88,7 +90,9 @@ export function Sidebar() {
     <motion.nav
       aria-label="Workspaces"
       className={`absolute inset-y-0 left-0 z-50 flex flex-col border-r border-[var(--color-hairline)] py-3 backdrop-blur-xl ${
-        DARK_STAGE ? 'bg-[rgb(7_12_24/0.92)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.04)]' : 'bg-[var(--hud-glass)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.9),12px_0_32px_rgba(15,23,42,0.06)]'
+        DARK_STAGE
+          ? 'bg-[rgb(7_12_24/0.92)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.04)]'
+          : 'bg-[var(--hud-glass)] shadow-[inset_-1px_0_0_rgba(255,255,255,0.9),12px_0_32px_rgba(15,23,42,0.06)]'
       }`}
       initial={false}
       animate={{ width }}
@@ -131,6 +135,7 @@ export function Sidebar() {
                     badge={badges[v.id]}
                     count={counts[v.id]}
                     hint={`⌥${VIEWS.indexOf(v) + 1}`}
+                    target={T.nav(v.id)}
                     onClick={() => {
                       if (live) exitLive();
                       setView(v.id);
@@ -145,7 +150,11 @@ export function Sidebar() {
         {/* Live views: street-level 3D of the ports and roads the shipments pass through. */}
         <div className="mt-2">
           {expanded ? (
-            <button onClick={() => setLiveOpen((o) => !o)} className="eyebrow flex w-full items-center justify-between px-2 pt-2 pb-1.5 text-[9.5px] whitespace-nowrap text-subtle hover:text-ink" aria-expanded={liveOpen}>
+            <button
+              onClick={() => setLiveOpen((o) => !o)}
+              className="eyebrow flex w-full items-center justify-between px-2 pt-2 pb-1.5 text-[9.5px] whitespace-nowrap text-subtle hover:text-ink"
+              aria-expanded={liveOpen}
+            >
               <span className="flex items-center gap-1.5">
                 Live views <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" aria-hidden />
               </span>
@@ -219,39 +228,42 @@ function TabBar({ view, onPick, badges, dark }: { view: ViewId; onPick: (v: View
         dark ? 'bg-[var(--hud-glass-strong)]' : 'bg-paper/85 shadow-[0_-12px_32px_rgba(15,23,42,0.06)]'
       }`}
     >
-      {VIEWS.map((v) => {
-        const Icon = ICON[v.id];
-        const active = view === v.id;
-        const badge = badges[v.id];
-        return (
-          <button
-            key={v.id}
-            onClick={() => onPick(v.id)}
-            aria-current={active ? 'page' : undefined}
-            aria-label={badge ? `${v.label} · ${badge.label}` : v.label}
-            className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors"
-            style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
-          >
-            {active && (
-              <motion.span
-                layoutId="tab-pill"
-                className="absolute inset-x-1 top-1.5 h-[30px] rounded-xl bg-gold/[0.12] shadow-[inset_0_0_0_1px_rgb(232_181_74/0.25)]"
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-              />
-            )}
-            <span className="relative mt-0.5 grid place-items-center" style={{ color: active ? 'var(--color-gold)' : undefined }}>
-              <Icon size={18} strokeWidth={active ? 2.2 : 1.9} />
-              {badge && <IconBadge badge={badge} />}
-            </span>
-            <span className="relative max-w-full truncate px-px tracking-[-0.01em]">{TAB_LABEL[v.id]}</span>
-          </button>
-        );
-      })}
+      {VIEWS.map((v) => (
+        <TabItem key={v.id} v={v} active={view === v.id} badge={badges[v.id]} onPick={onPick} />
+      ))}
     </nav>
   );
 }
 
 /** Content that only exists while the rail is wide: fades in after the rail opens. */
+function TabItem({ v, active, badge, onPick }: { v: (typeof VIEWS)[number]; active: boolean; badge?: Badge; onPick: (v: ViewId) => void }) {
+  const Icon = ICON[v.id];
+  const ref = useAutopilotTarget<HTMLButtonElement>(T.nav(v.id), { click: () => onPick(v.id) });
+  return (
+    <button
+      ref={ref}
+      onClick={() => onPick(v.id)}
+      aria-current={active ? 'page' : undefined}
+      aria-label={badge ? `${v.label} · ${badge.label}` : v.label}
+      className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[10px] font-semibold transition-colors"
+      style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
+    >
+      {active && (
+        <motion.span
+          layoutId="tab-pill"
+          className="absolute inset-x-1 top-1.5 h-[30px] rounded-xl bg-gold/[0.12] shadow-[inset_0_0_0_1px_rgb(232_181_74/0.25)]"
+          transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+        />
+      )}
+      <span className="relative mt-0.5 grid place-items-center" style={{ color: active ? 'var(--color-gold)' : undefined }}>
+        <Icon size={18} strokeWidth={active ? 2.2 : 1.9} />
+        {badge && <IconBadge badge={badge} />}
+      </span>
+      <span className="relative max-w-full truncate px-px tracking-[-0.01em]">{TAB_LABEL[v.id]}</span>
+    </button>
+  );
+}
+
 function Reveal({ show, children, className = 'min-w-0 flex-1' }: { show: boolean; children: ReactNode; className?: string }) {
   return (
     <AnimatePresence initial={false}>
@@ -279,6 +291,7 @@ function NavItem({
   count,
   hint,
   small,
+  target,
   onClick,
 }: {
   icon: LucideIcon;
@@ -290,10 +303,14 @@ function NavItem({
   count?: number;
   hint?: string;
   small?: boolean;
+  /** Registers the item as an autopilot target. */
+  target?: string;
   onClick: () => void;
 }) {
+  const ref = useAutopilotTarget<HTMLButtonElement>(target ?? null, { click: onClick });
   return (
     <button
+      ref={ref}
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       aria-label={badge ? `${label} · ${badge.label}` : label}
@@ -368,7 +385,9 @@ function RowBadge({ badge }: { badge: Badge }) {
     return (
       <span className="relative grid">
         <span className="absolute inset-0 animate-ping rounded-full bg-crimson opacity-30" />
-        <span className="num relative grid h-[18px] min-w-[18px] place-items-center rounded-full bg-crimson px-1.5 text-[10px] font-bold text-white">{badge.n}</span>
+        <span className="num relative grid h-[18px] min-w-[18px] place-items-center rounded-full bg-crimson px-1.5 text-[10px] font-bold text-white">
+          {badge.n}
+        </span>
       </span>
     );
   return (
@@ -411,7 +430,10 @@ function RoleIndicator({ expanded }: { expanded: boolean }) {
           <span className="block leading-tight whitespace-nowrap">
             <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
               {ROLES[role].label}
-              <span className="rounded px-1 text-[9px] font-bold" style={{ color: TONE_HEX[ROLES[role].tone], background: `color-mix(in oklab, ${TONE_HEX[ROLES[role].tone]} 10%, transparent)` }}>
+              <span
+                className="rounded px-1 text-[9px] font-bold"
+                style={{ color: TONE_HEX[ROLES[role].tone], background: `color-mix(in oklab, ${TONE_HEX[ROLES[role].tone]} 10%, transparent)` }}
+              >
                 {ROLES[role].short}
               </span>
             </span>

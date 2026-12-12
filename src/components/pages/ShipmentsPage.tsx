@@ -1,11 +1,15 @@
 import { Fragment, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Boxes, ChevronRight, CircleDollarSign, LayoutGrid, Leaf, ListChecks, Plus, Search, ShieldAlert, Table2, Timer } from 'lucide-react';
+import { ArrowRight, Boxes, ChevronRight, CircleDollarSign, LayoutGrid, Leaf, ListChecks, PackagePlus, Plus, Search, ShieldAlert, Table2, Timer } from 'lucide-react';
 
 import { Card, DashPage, Pill, RoleBadge, Segmented, StatCard } from '@/components/dash/kit';
 import { MiniStepper } from '@/components/dash/MiniStepper';
 import { ModeTrack } from '@/components/dash/ModeTrack';
 import { NewShipmentModal } from '@/components/dash/NewShipmentModal';
+import { ConsignmentModal } from '@/components/autopilot/ConsignmentModal';
+import { ghostBtn, TargetButton } from '@/components/autopilot/fields';
+import { useAutopilot } from '@/autopilot/store';
+import { T } from '@/autopilot/targets';
 import { usePortfolio, type PortfolioRow } from '@/components/dash/usePortfolio';
 import { ACTIVE_TREND, OTP_TREND, RISK_TREND, VALUE_TREND } from '@/data/portfolio';
 import { ROLES } from '@/data/shipment';
@@ -46,15 +50,21 @@ export default function ShipmentsPage() {
       view="shipments"
       subtitle="Every shipment on the platform, priced, tracked and owned by someone right now. Live rows run on the same schedule engine as the Control Tower."
       actions={
+        <>
+        <TargetButton target={T.shipments.newConsignment} onPress={() => useAutopilot.getState().setWs({ consignmentOpen: true })} className={ghostBtn}>
+          <PackagePlus size={15} /> New consignment
+        </TargetButton>
         <button
           onClick={() => setBooking(true)}
           className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gold px-3.5 text-[12.5px] font-semibold text-gold-ink shadow-[0_8px_20px_-10px_rgb(232_181_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98]"
         >
           <Plus size={15} strokeWidth={2.5} /> New Shipment
         </button>
+        </>
       }
     >
       <NewShipmentModal open={booking} onClose={() => setBooking(false)} />
+      <ConsignmentModal />
       {/* KPI strip. */}
       <div className="grid grid-cols-4 gap-4 max-xl:grid-cols-2 max-sm:grid-cols-1">
         <StatCard
