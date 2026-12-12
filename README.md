@@ -80,6 +80,7 @@ To deploy, serve `dist/` from any static host. Configure an SPA fallback to `ind
 | `?globe=classic` | The original light "porcelain" globe and Control Tower, for comparison or for weak GPUs |
 | `?globe=orbital` | Forces the photoreal stage |
 | `?perf=1` | Shows an overlay with fps, frame time, draw calls and `renderer.info`, to check the 55 fps target |
+| `?gfx=high\|balanced\|fast` | Starts the live views on that graphics level instead of the one chosen for the GPU (see [Live views](#live-views)) |
 | `?live=<id>` | Opens a live view straight away. The ids are `jnpt`, `mundra`, `rotterdam`, `jebelAli`, `singapore`, `durban`, `expressway` and `nh48-gujarat`. The URL keeps this parameter while a live view is open, so the link can be shared. |
 
 Parameters combine, e.g. `/?live=jnpt&perf=1`. The whole app follows the stage: the dark navy and gold design by default, and the original light theme with `?globe=classic`.
@@ -173,6 +174,30 @@ Every live view has the same controls:
   - roads: *Overview*, *Follow truck*, *Low*, *Top* and, during an incident, *Incident*.
 - **Time of day:** *Day*, *Dusk*, *Night* and *Live*. *Live* uses the real sun position over the place at its local time.
 - **Monsoon rain** and, on roads, a **Congestion heat** overlay.
+- **Graphics level** (the button at the bottom right), which cycles *High*, *Balanced* and *Fast*.
+
+**Graphics levels.** The live views are heavy, so they adapt to the GPU:
+
+| Level | Shadows | Effects | Pixel density |
+| --- | --- | --- | --- |
+| *High* | 4k shadow map | Ambient occlusion, bloom, filmic tone mapping, 4× MSAA | up to 1.5× |
+| *Balanced* | 2k shadow map | Bloom, filmic tone mapping, 2× MSAA | up to 1.25× |
+| *Fast* | none | Tone mapping only, browser antialiasing | 1× |
+
+The starting level depends on the GPU:
+- software renderers, and GPUs that can't render to float buffers, start on *Fast*;
+- integrated GPUs (Intel, AMD APUs, phones) start on *Balanced*;
+- everything else starts on *High*.
+
+A view steps down a level on its own if the driver resets, a shader won't compile, or the frame rate stays under 20 fps. If the effects return a black frame, it drops straight to *Fast*, and a short note says why. On *Fast*, a failure shows a card that says what happened, names the GPU and offers **Try again**.
+
+While a view loads, a card shows each step:
+1. loading the code;
+2. building the scene;
+3. compiling shaders;
+4. drawing the first frame.
+
+Shaders compile in parallel where the browser supports it, so the tab doesn't freeze. If loading takes more than 15 seconds, the card offers *Fast* graphics.
 
 Lighting comes from a procedural sky, a sun, image-based lighting and distance fog. The frame then goes through ambient occlusion, bloom and ACES tone mapping. Layouts, vessels, cranes and traffic are generated, not surveyed, and every scene says so.
 
@@ -357,7 +382,9 @@ src/
                             effects), textures (water, ground, road, facades, lettering),
                             scenery (terrain, trees, buildings, light masts), labels
                             (projected pills with stacking), port/ (ship, cranes, yard,
-                            terminal) and road/ (highway, traffic, toll, hazards)
+                            terminal) and road/ (highway, traffic, toll, hazards); gfx
+                            (graphics levels), health (warm-up, failure detection) and
+                            LiveFallbacks (loading card, error boundary)
   components/dash/          Dashboard kit (page frame, glass cards, gauges), portfolio hook,
                             multi-modal progress track, document status
   components/pages/         The six dashboards, each lazy-loaded as its own chunk
@@ -380,6 +407,7 @@ Design decisions that matter:
 - **A masked detail surface.** At port scale, a land/coast/shelf mask drives the globe material's roughness, shelf tint and relief. The mask is a global texture plus six high-resolution port patches, and a patch is sampled only when the camera is low enough to need it and the patch faces the camera.
 - **Picking in screen space.** Because the arcs are inflated in the shader, raycasting their thin geometry would miss. Instead, route samples are projected to the screen and the pointer is tested against each segment in pixels, skipping anything behind the globe.
 - **Live views are their own canvas.** A live view mounts a second R3F canvas over the stage, and the globe's frameloop stops while it is open, so only one scene renders at a time. Everything repeated in a scene (containers, cars, trees, lamps) is instanced, and the ground and road surfaces are painted into canvas textures once at load.
+- **Live views fail soft.** The canvas draws nothing until `compileAsync` has compiled every shader, behind a loading card. `live/health.tsx` watches for driver resets, shader errors, black frames and low frame rates, and `live/gfx.ts` steps the graphics level down in response. An error boundary around the view turns any remaining failure, including its code not downloading, into a card instead of a blank page.
 - **Tokens, not colours.** Components use theme tokens (`bg-paper`, `border-hairline`, `var(--hud-ring)`, `text-ink`), never literal whites or slates. `main.tsx` puts the stage on `<html data-stage>`, and the dark stage re-points the tokens, so one set of components serves both themes.
 - **Fail visibly, not black.** `GlobeHealth` listens for context loss, shader compile errors and black frames, and `healthState.ts` shares the first failure with the stage notice. Shaders avoid undefined maths (`pow` of a negative base) that some drivers turn into NaN.
 
@@ -425,7 +453,8 @@ There are 64 tests in five files:
 | "This browser cannot draw the 3D globe" | Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is on in the browser settings. |
 | The globe is slow | Open `/?perf=1` to see the frame rate. On laptops, plug in the power. `?globe=classic` is lighter. |
 | A dashboard URL gives 404 on a deployed copy | Configure the host's SPA fallback to `index.html`. |
-| A live view is slow or stutters | It is the heaviest scene in the app. Check that hardware acceleration is on, plug in a laptop, and use a smaller window. *Top* and *Overview* poses draw less than *Low*. |
+| A live view stays on the loading card, or is black | Check that hardware acceleration is on in the browser settings and that you're on the latest code (`git pull`). Then open it with `?live=jnpt&gfx=fast`. If a card appears, it names the GPU and what failed; that line helps when reporting the problem. |
+| A live view is slow or stutters | It steps down a graphics level on its own; you can also pick *Fast* with the Graphics button. Plug in a laptop and use a smaller window. *Top* and *Overview* poses draw less than *Low*. |
 | `npm install` fails | Check `node -v` is 22.5 or newer. |
 
 ## Notes, data and credits

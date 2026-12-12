@@ -23,6 +23,7 @@ import {
 } from 'three';
 
 import { subsolarPoint } from '@/lib/sun';
+import { LiveFrameGuard } from './health';
 import type { LatLon } from '@/lib/geo';
 
 /* ------------------------------------------------------------------------------------------
@@ -281,9 +282,11 @@ export interface AtmosphereProps {
   /** Half-size of the sun's shadow frustum, metres, centred on `shadowCenter`. */
   shadowExtent: number;
   shadowCenter?: [number, number, number];
+  /** Shadow map size in texels; 0 draws no sun shadows (the Fast graphics level). */
+  shadowMap?: number;
 }
 
-export function Atmosphere({ look, sun, shadowExtent, shadowCenter = [0, 0, 0] }: AtmosphereProps) {
+export function Atmosphere({ look, sun, shadowExtent, shadowCenter = [0, 0, 0], shadowMap = 4096 }: AtmosphereProps) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const sky = useMemo(() => makeSkyMaterial(), []);
@@ -357,8 +360,8 @@ export function Atmosphere({ look, sun, shadowExtent, shadowCenter = [0, 0, 0] }
       <hemisphereLight ref={hemi} />
       <directionalLight
         ref={light}
-        castShadow
-        shadow-mapSize={[4096, 4096]}
+        castShadow={shadowMap > 0}
+        shadow-mapSize={[Math.max(shadowMap, 512), Math.max(shadowMap, 512)]}
         shadow-bias={-0.00025}
         shadow-normalBias={0.5}
         shadow-camera-left={-ext}
@@ -448,20 +451,30 @@ export function Rain({ on, center, size = 220, count = 9000 }: { on: boolean; ce
  * Post-processing: contact shadows, bloom on lamps and the sun, filmic tone mapping
  * ---------------------------------------------------------------------------------------- */
 
-export function LiveEffects({ quality }: { quality: 'high' | 'low' }) {
-  if (quality === 'low')
-    return (
-      <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur luminanceThreshold={1.1} luminanceSmoothing={0.2} intensity={0.55} radius={0.6} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      </EffectComposer>
-    );
+/**
+ * The composer for the High (`full`: ambient occlusion, bloom, tone mapping, vignette) and
+ * Balanced (`light`: bloom, tone mapping, vignette) levels. The Fast level renders without
+ * one. Bloom's blur spreads any NaN a driver produces over the whole frame, so `onBlack`
+ * hears about a solid black frame and the view drops to Fast.
+ */
+export function LiveEffects({ post, msaa, onBlack }: { post: 'full' | 'light'; msaa: number; onBlack: () => void }) {
   return (
-    <EffectComposer multisampling={4}>
-      <N8AO aoRadius={6} distanceFalloff={1.2} intensity={2.2} halfRes quality="medium" />
-      <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.25} intensity={0.7} radius={0.62} />
-      <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-      <Vignette offset={0.32} darkness={0.42} />
-    </EffectComposer>
+    <>
+      {post === 'full' ? (
+        <EffectComposer multisampling={msaa}>
+          <N8AO aoRadius={6} distanceFalloff={1.2} intensity={2.2} halfRes quality="medium" />
+          <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.25} intensity={0.7} radius={0.62} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          <Vignette offset={0.32} darkness={0.42} />
+        </EffectComposer>
+      ) : (
+        <EffectComposer multisampling={msaa}>
+          <Bloom mipmapBlur luminanceThreshold={1.08} luminanceSmoothing={0.22} intensity={0.6} radius={0.6} />
+          <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          <Vignette offset={0.32} darkness={0.4} />
+        </EffectComposer>
+      )}
+      <LiveFrameGuard stage="post" onBlack={onBlack} />
+    </>
   );
 }

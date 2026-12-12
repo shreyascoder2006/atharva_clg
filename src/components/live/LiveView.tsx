@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { CameraControls } from '@react-three/drei';
 import { motion } from 'motion/react';
-import { ArrowLeft, CloudRain, Flame, Moon, Sun, Sunset, Video } from 'lucide-react';
+import { ArrowLeft, CloudRain, Flame, Gauge, Moon, Sun, Sunset, Video } from 'lucide-react';
 import { Vector3 } from 'three';
 
 import { LIVE_BY_ID, type LiveView as LiveViewDef } from '@/data/liveViews';
@@ -11,6 +11,9 @@ import { formatDuration } from '@/lib/format';
 import { containerId } from '@/lib/iso6346';
 import { useScheduleFor, useShipment } from '@/store/shipment';
 import { Atmosphere, LiveEffects, lookAt, Rain, sunPose, type TimeOfDay } from './environment';
+import { QUALITY, QUALITY_ORDER, useLiveGfx } from './gfx';
+import { FirstFrames, FpsWatch, LiveFrameGuard, LiveHealthProbe, Warmup, type GfxFailure } from './health';
+import { LiveFailure, LiveLoading, type LivePhase } from './LiveFallbacks';
 import { GroundRings, LabelLayer, LabelProjector, type LiveLabel } from './labels';
 import { buildPort, portLabels, PortScene, type PortContext } from './port/PortScene';
 import { buildRoad, roadLabels, RoadScene } from './road/RoadScene';
@@ -27,7 +30,39 @@ export function LiveView() {
   return <LiveStage key={view.id} view={view} />;
 }
 
-const SMALL = typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 700;
+/**
+ * Paints the loading card first, then starts the heavy build (terrain, yard, traffic) on
+ * the next frame, so opening a view answers at once instead of freezing on the old screen.
+ */
+function LiveStage({ view }: { view: LiveViewDef }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    let t = 0;
+    const raf = requestAnimationFrame(() => {
+      t = window.setTimeout(() => setArmed(true), 0);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(t);
+    };
+  }, []);
+  return armed ? <LiveScene view={view} /> : <LiveLoading phase="scene" />;
+}
+
+const FAILURE_COPY: Record<GfxFailure['kind'], { title: string; body: string }> = {
+  lost: {
+    title: 'The graphics driver reset',
+    body: 'This happens on some laptops with two GPUs, after waking from sleep, or when the GPU runs out of memory. The live view is already on its lightest graphics level. Try again, or close other 3D tabs first.',
+  },
+  shader: {
+    title: 'The live view could not draw on this GPU',
+    body: 'One of its shaders did not compile on this graphics driver, even on the lightest level. Updating the graphics driver usually fixes it.',
+  },
+  black: {
+    title: 'The live view drew an empty frame',
+    body: 'The graphics driver accepted the scene but returned a black image, even without effects. Try again; if it stays black, update the graphics driver or turn hardware acceleration off and on in the browser settings.',
+  },
+};
 
 interface CamPose {
   label: string;
@@ -37,7 +72,7 @@ interface CamPose {
   follow?: boolean;
 }
 
-function LiveStage({ view }: { view: LiveViewDef }) {
+function LiveScene({ view }: { view: LiveViewDef }) {
   const exit = useShipment((s) => s.exitLive);
   const backLabel = useShipment((s) => (s.view === 'tower' ? 'Globe' : 'Back'));
   const [tod, setTod] = useState<TimeOfDay>('day');
@@ -112,107 +147,185 @@ function LiveStage({ view }: { view: LiveViewDef }) {
 
   const local = useLocalTime(view.tz, minute);
 
-  return (
-    <motion.div
-      className="fixed inset-y-0 right-0 left-[var(--rail)] z-[60] bg-[#05070d] transition-[left] duration-300"
-      initial={{ opacity: 0, scale: 1.02 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      role="dialog"
-      aria-label={`Live view: ${view.name}`}
-    >
-      <Canvas
-        shadows
-        flat
-        dpr={SMALL ? [1, 1.25] : [1, 1.6]}
-        gl={{ antialias: false, stencil: false }}
-        camera={{ fov: 42, near: 1, far: 12000, position: [-900, 700, -800] }}
-        onCreated={() => intro()}
-      >
-        <Atmosphere look={look} sun={sun} shadowExtent={port ? 440 : 360} shadowCenter={port ? [0, 0, 70] : road!.camTarget} />
-        <Suspense fallback={null}>
-          {port && <PortScene view={view} build={port} lamps={look.lamps} wet={look.wet} />}
-          {road && <RoadScene view={view} build={road} lamps={look.lamps} wet={look.wet} heat={heat} incident={incident} hero={hero} />}
-        </Suspense>
-        <Rain on={rain} center={target} />
-        <GroundRings labels={labels} />
-        <LabelProjector labels={labels} />
-        {road && <Follow active={follow} at={road.hero} controls={controls} target={target} />}
-        <CameraControls ref={controls} makeDefault minDistance={18} maxDistance={2600} maxPolarAngle={Math.PI * 0.47} smoothTime={0.6} draggingSmoothTime={0.15} />
-        <LiveEffects quality={SMALL ? 'low' : 'high'} />
-      </Canvas>
-      <LabelLayer labels={labels} />
+  // Graphics level, and where the canvas is in loading: building, compiling, first frames.
+  const quality = useLiveGfx((s) => s.quality);
+  const epoch = useLiveGfx((s) => s.epoch);
+  const manual = useLiveGfx((s) => s.manual);
+  const note = useLiveGfx((s) => s.note);
+  const spec = QUALITY[quality];
+  const gfxKey = `${quality}:${epoch}`;
+  const [phase, setPhase] = useState<LivePhase>('scene');
+  const [failure, setFailure] = useState<GfxFailure | null>(null);
+  const [seenKey, setSeenKey] = useState(gfxKey);
+  if (seenKey !== gfxKey) {
+    // A new level or a retry rebuilds the canvas: back to the loading card.
+    setSeenKey(gfxKey);
+    setPhase('scene');
+    setFailure(null);
+  }
+  useEffect(() => {
+    if (!note) return;
+    const t = window.setTimeout(() => useLiveGfx.getState().clearNote(), 7000);
+    return () => window.clearTimeout(t);
+  }, [note]);
+  // A failure steps the graphics down a level (a black frame goes straight to Fast); on
+  // the lowest level it shows a card instead.
+  const onFailure = (f: GfxFailure) => {
+    const why = f.kind === 'lost' ? 'The graphics driver reset.' : f.kind === 'shader' ? 'A shader did not compile on this GPU.' : 'The effects drew a black frame on this GPU.';
+    if (!useLiveGfx.getState().stepDown(why, f.kind === 'black' ? 'fast' : undefined)) setFailure(f);
+  };
+  const onBlack = () => onFailure({ kind: 'black', detail: 'Five sample points read solid black for three checks in a row.' });
 
-      {/* Header: back to the globe, the place, local time. */}
-      <div className="pointer-events-none absolute top-4 right-4 left-4 flex items-start justify-between gap-3">
-        <div className="pointer-events-auto flex items-center gap-2">
-          <button
-            onClick={exit}
-            className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[rgb(20_26_42/0.9)]"
-          >
-            <ArrowLeft size={15} aria-hidden /> {backLabel} <kbd className="ml-1 rounded-md bg-white/10 px-1.5 py-px font-mono text-[10.5px] text-white/60">Esc</kbd>
-          </button>
-          <div className="rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3.5 py-1.5 backdrop-blur-md">
-            <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#e8b54a] uppercase">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e8b54a]" /> Live view {view.code && <span className="text-white/45">· {view.code}</span>}
-            </div>
-            <div className="text-[15px] leading-tight font-semibold text-white">
-              {view.name} <span className="font-normal text-white/55">· {view.sub}</span>
+  return (
+    <>
+      <motion.div
+        className="fixed inset-y-0 right-0 left-[var(--rail)] z-[60] bg-[#05070d] transition-[left] duration-300"
+        initial={{ opacity: 0, scale: 1.02 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        role="dialog"
+        aria-label={`Live view: ${view.name}`}
+      >
+        <Canvas
+          key={gfxKey}
+          shadows={spec.shadowMap > 0 ? 'percentage' : false}
+          // With a composer, tone mapping is its last pass; without one (Fast), the renderer's.
+          flat={spec.post !== 'none'}
+          dpr={spec.dpr}
+          // Nothing is drawn until every shader is compiled: no frozen half-built frames.
+          frameloop={phase === 'first' || phase === 'ready' ? 'always' : 'never'}
+          gl={{ antialias: spec.post === 'none', stencil: false }}
+          camera={{ fov: 42, near: 1, far: 12000, position: [-900, 700, -800] }}
+        >
+          <LiveHealthProbe onFailure={onFailure} />
+          <Atmosphere look={look} sun={sun} shadowExtent={port ? 440 : 360} shadowCenter={port ? [0, 0, 70] : road!.camTarget} shadowMap={spec.shadowMap} />
+          <Suspense fallback={null}>
+            {port && <PortScene view={view} build={port} lamps={look.lamps} wet={look.wet} />}
+            {road && <RoadScene view={view} build={road} lamps={look.lamps} wet={look.wet} heat={heat} incident={incident} hero={hero} />}
+            <Warmup onStart={() => setPhase('shaders')} onCompiled={() => setPhase('first')} />
+          </Suspense>
+          <Rain on={rain} center={target} />
+          <GroundRings labels={labels} />
+          <LabelProjector labels={labels} />
+          {road && <Follow active={follow} at={road.hero} controls={controls} target={target} />}
+          <CameraControls ref={controls} makeDefault minDistance={18} maxDistance={2600} maxPolarAngle={Math.PI * 0.47} smoothTime={0.6} draggingSmoothTime={0.15} />
+          {phase === 'first' && (
+            <FirstFrames
+              onDone={() => {
+                setPhase('ready');
+                intro();
+              }}
+            />
+          )}
+          {phase === 'ready' && !manual && quality !== 'fast' && <FpsWatch onSlow={(fps) => useLiveGfx.getState().stepDown(`The frame rate was ${fps} fps.`)} />}
+          {spec.post === 'none' ? <LiveFrameGuard stage="scene" onBlack={onBlack} /> : <LiveEffects post={spec.post} msaa={spec.msaa} onBlack={onBlack} />}
+        </Canvas>
+        <LabelLayer labels={labels} />
+
+        {/* Header: back to the globe, the place, local time. */}
+        <div className="pointer-events-none absolute top-4 right-4 left-4 flex items-start justify-between gap-3">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              onClick={exit}
+              className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3 text-[13px] font-semibold text-white backdrop-blur-md transition-colors hover:bg-[rgb(20_26_42/0.9)]"
+            >
+              <ArrowLeft size={15} aria-hidden /> {backLabel} <kbd className="ml-1 rounded-md bg-white/10 px-1.5 py-px font-mono text-[10.5px] text-white/60">Esc</kbd>
+            </button>
+            <div className="rounded-xl border border-white/10 bg-[rgb(10_14_26/0.78)] px-3.5 py-1.5 backdrop-blur-md">
+              <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-[#e8b54a] uppercase">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#e8b54a]" /> Live view {view.code && <span className="text-white/45">· {view.code}</span>}
+              </div>
+              <div className="text-[15px] leading-tight font-semibold text-white">
+                {view.name} <span className="font-normal text-white/55">· {view.sub}</span>
+              </div>
             </div>
           </div>
+          <InfoCard view={view} local={local} rain={rain} ctx={ctx} cranes={port?.jobs.length} />
         </div>
-        <InfoCard view={view} local={local} rain={rain} ctx={ctx} cranes={port?.jobs.length} />
-      </div>
 
-      {/* Camera presets. */}
-      <div className="absolute top-[86px] left-4 flex flex-col gap-1.5 max-md:hidden">
-        {poses.map((p) => (
-          <button
-            key={p.label}
-            onClick={() => fly(p)}
-            className="flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-[rgb(10_14_26/0.7)] px-2.5 text-[12px] font-medium text-white/80 backdrop-blur-md transition-colors hover:bg-[rgb(20_26_42/0.9)] hover:text-white"
-          >
-            <Video size={12} className={p.follow && follow ? 'text-[#e8b54a]' : 'text-white/45'} aria-hidden /> {p.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Time of day and weather, like a scene director's strip. */}
-      <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2 max-md:bottom-4">
-        <div className="flex items-center rounded-xl border border-white/10 bg-[rgb(10_14_26/0.8)] p-1 backdrop-blur-md">
-          {(
-            [
-              ['day', 'Day', Sun],
-              ['dusk', 'Dusk', Sunset],
-              ['night', 'Night', Moon],
-            ] as const
-          ).map(([k, label, Icon]) => (
+        {/* Camera presets. */}
+        <div className="absolute top-[86px] left-4 flex flex-col gap-1.5 max-md:hidden">
+          {poses.map((p) => (
             <button
-              key={k}
-              onClick={() => setTod(k)}
-              aria-pressed={tod === k}
-              className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${tod === k ? 'bg-[#e8b54a] text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
+              key={p.label}
+              onClick={() => fly(p)}
+              className="flex h-8 items-center gap-1.5 rounded-lg border border-white/10 bg-[rgb(10_14_26/0.7)] px-2.5 text-[12px] font-medium text-white/80 backdrop-blur-md transition-colors hover:bg-[rgb(20_26_42/0.9)] hover:text-white"
             >
-              <Icon size={13} aria-hidden /> {label}
+              <Video size={12} className={p.follow && follow ? 'text-[#e8b54a]' : 'text-white/45'} aria-hidden /> {p.label}
             </button>
           ))}
-          <button
-            onClick={() => setTod('live')}
-            aria-pressed={tod === 'live'}
-            className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${tod === 'live' ? 'bg-[#e8b54a] text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
-            title={`The real sun over ${view.name} right now`}
-          >
-            <span className={`h-1.5 w-1.5 rounded-full ${tod === 'live' ? 'bg-[#1a1406]' : 'bg-sky-400'}`} /> Live {local.time}
-          </button>
         </div>
-        <Toggle on={rain} onClick={() => setRain((r) => !r)} icon={<CloudRain size={13} aria-hidden />} label="Monsoon rain" />
-        {road && <Toggle on={heat} onClick={() => setHeat((h) => !h)} icon={<Flame size={13} aria-hidden />} label="Congestion heat" />}
-      </div>
 
-      <div className="pointer-events-none absolute bottom-2 left-4 font-mono text-[10px] text-white/40">
-        {port ? 'Terminal layout, vessel, cranes and traffic are generated, not surveyed.' : 'Road geometry, traffic and hazards are generated, not surveyed.'} Lighting follows the real sun over {view.at[0].toFixed(2)}°, {view.at[1].toFixed(2)}° in Live.
-      </div>
-    </motion.div>
+        {/* Time of day and weather, like a scene director's strip. */}
+        <div className="absolute bottom-7 left-1/2 flex -translate-x-1/2 items-center gap-2 max-md:bottom-4">
+          <div className="flex items-center rounded-xl border border-white/10 bg-[rgb(10_14_26/0.8)] p-1 backdrop-blur-md">
+            {(
+              [
+                ['day', 'Day', Sun],
+                ['dusk', 'Dusk', Sunset],
+                ['night', 'Night', Moon],
+              ] as const
+            ).map(([k, label, Icon]) => (
+              <button
+                key={k}
+                onClick={() => setTod(k)}
+                aria-pressed={tod === k}
+                className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${tod === k ? 'bg-[#e8b54a] text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
+              >
+                <Icon size={13} aria-hidden /> {label}
+              </button>
+            ))}
+            <button
+              onClick={() => setTod('live')}
+              aria-pressed={tod === 'live'}
+              className={`flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-semibold whitespace-nowrap transition-colors ${tod === 'live' ? 'bg-[#e8b54a] text-[#1a1406]' : 'text-white/75 hover:text-white'}`}
+              title={`The real sun over ${view.name} right now`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${tod === 'live' ? 'bg-[#1a1406]' : 'bg-sky-400'}`} /> Live {local.time}
+            </button>
+          </div>
+          <Toggle on={rain} onClick={() => setRain((r) => !r)} icon={<CloudRain size={13} aria-hidden />} label="Monsoon rain" />
+          {road && <Toggle on={heat} onClick={() => setHeat((h) => !h)} icon={<Flame size={13} aria-hidden />} label="Congestion heat" />}
+          <GraphicsButton />
+        </div>
+        {note && (
+          <div role="status" className="pointer-events-none absolute bottom-[84px] left-1/2 -translate-x-1/2 rounded-full border border-white/10 bg-[rgb(10_14_26/0.85)] px-3.5 py-1.5 text-[12px] whitespace-nowrap text-white/85 backdrop-blur-md max-md:bottom-[68px]">
+            {note}
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute bottom-2 left-4 font-mono text-[10px] text-white/40">
+          {port ? 'Terminal layout, vessel, cranes and traffic are generated, not surveyed.' : 'Road geometry, traffic and hazards are generated, not surveyed.'} Lighting follows the real sun over {view.at[0].toFixed(2)}°, {view.at[1].toFixed(2)}° in Live.
+        </div>
+      </motion.div>
+      {failure ? (
+        <LiveFailure
+          title={FAILURE_COPY[failure.kind].title}
+          body={FAILURE_COPY[failure.kind].body}
+          detail={failure.detail}
+          onRetry={() => useLiveGfx.getState().retry()}
+        />
+      ) : (
+        phase !== 'ready' && <LiveLoading phase={phase} />
+      )}
+    </>
+  );
+}
+
+/** Cycles the graphics level: High, Balanced, Fast. The view rebuilds at the new level. */
+function GraphicsButton() {
+  const quality = useLiveGfx((s) => s.quality);
+  const pick = useLiveGfx((s) => s.pick);
+  const next = QUALITY_ORDER[(QUALITY_ORDER.indexOf(quality) + 1) % QUALITY_ORDER.length];
+  return (
+    <button
+      onClick={() => pick(next)}
+      title={`Graphics: ${QUALITY[quality].label}. Click for ${QUALITY[next].label}.`}
+      aria-label={`Graphics level ${QUALITY[quality].label}; switch to ${QUALITY[next].label}`}
+      className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[rgb(10_14_26/0.8)] px-3 text-[12.5px] font-semibold whitespace-nowrap text-white/75 backdrop-blur-md transition-colors hover:text-white"
+    >
+      <Gauge size={13} aria-hidden /> <span className="max-md:hidden">Graphics ·</span> {QUALITY[quality].label}
+    </button>
   );
 }
 

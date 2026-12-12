@@ -18,6 +18,7 @@ import { NAV_BAR_MOBILE, railOffset, useIsMobile } from '@/components/shell/layo
 import { Sidebar } from '@/components/shell/Sidebar';
 import { DocXrayModal } from '@/components/xray/DocXrayModal';
 import { CommandPalette } from '@/components/shell/CommandPalette';
+import { LiveBoundary, LiveLoading } from '@/components/live/LiveFallbacks';
 import { ROLE_ORDER, ULIP } from '@/data/shipment';
 import { LIVE_VIEWS } from '@/data/liveViews';
 import { pathForView, VIEWS, viewFromPath, type ViewId } from '@/lib/routes';
@@ -27,7 +28,8 @@ import { useShipment } from '@/store/shipment';
 // The twin has its own Canvas, grid and orbit controls: load it on the first dive.
 const CargoTwinModal = lazy(() => import('@/components/twin/CargoTwinModal').then((m) => ({ default: m.CargoTwinModal })));
 const LIVE_IDS = new Set(LIVE_VIEWS.map((v) => v.id));
-const LiveView = lazy(() => import('@/components/live/LiveView').then((m) => ({ default: m.LiveView })));
+const loadLiveView = () => import('@/components/live/LiveView');
+const LiveView = lazy(() => loadLiveView().then((m) => ({ default: m.LiveView })));
 
 // Each dashboard is its own chunk, prefetched once the globe is up.
 const loaders = {
@@ -118,7 +120,11 @@ function useLiveLink() {
 
 function usePrefetchPages() {
   useEffect(() => {
-    const run = () => Object.values(loaders).forEach((load) => void load());
+    const run = () => {
+      Object.values(loaders).forEach((load) => void load());
+      // The live views too, so the first one opens without waiting for its code.
+      void loadLiveView();
+    };
     const id = window.setTimeout(run, 2500);
     return () => window.clearTimeout(id);
   }, []);
@@ -179,6 +185,7 @@ export default function App() {
   const collapsed = useShipment((s) => s.navCollapsed);
   const twinLoaded = useShipment((s) => s.twinLoaded);
   const liveLoaded = useShipment((s) => s.liveLoaded);
+  const live = useShipment((s) => s.live);
   const mobile = useIsMobile();
   const tower = view === 'tower';
 
@@ -248,9 +255,11 @@ export default function App() {
         </Suspense>
       )}
       {liveLoaded && (
-        <Suspense fallback={null}>
-          <LiveView />
-        </Suspense>
+        <LiveBoundary resetKey={live}>
+          <Suspense fallback={<LiveLoading phase="code" />}>
+            <LiveView />
+          </Suspense>
+        </LiveBoundary>
       )}
       <CommandPalette />
     </div>
