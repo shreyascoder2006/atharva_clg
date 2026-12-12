@@ -12,7 +12,7 @@ import { Dot, RoleAvatar } from './ui';
  */
 export function Logo() {
   return (
-    <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-white to-[#e8eff9] shadow-[inset_0_0_0_1px_rgb(15_23_42/0.08),0_2px_6px_rgb(15_23_42/0.06)]">
+    <span className="relative grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-white to-[#e8eff9] shadow-[inset_0_0_0_1px_var(--hud-ring),0_2px_6px_rgb(15_23_42/0.06)]">
       <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden>
         <circle cx="16" cy="16" r="10.5" fill="#dce8f5" stroke="#0f172a" strokeOpacity=".14" />
         <path d="M6.6 19c4.4-5.6 13.6-7.8 18.6-3.4" stroke="#2563eb" strokeWidth="2.2" fill="none" strokeLinecap="round" />
@@ -46,13 +46,13 @@ export function RoleSwitcher({ compact = false }: { compact?: boolean }) {
             aria-selected={active}
             onClick={() => setRole(r)}
             className="relative flex h-9 items-center gap-2 rounded-full px-3 text-[12px] font-semibold transition-colors"
-            style={{ color: active ? '#0f172a' : '#475569' }}
+            style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
             title={`${meta.label} · ${FLEET[selected].zones[r].label} (${i + 1})`}
           >
             {active && (
               <motion.span
                 layoutId="role-pill"
-                className="absolute inset-0 rounded-full bg-white shadow-[0_1px_2px_rgb(15_23_42/0.08),0_6px_16px_-6px_rgb(15_23_42/0.18),inset_0_0_0_1px_rgb(15_23_42/0.06)]"
+                className="absolute inset-0 rounded-full bg-[var(--hud-raised-hover)] shadow-[0_1px_2px_rgb(15_23_42/0.08),0_6px_16px_-6px_rgb(15_23_42/0.18),inset_0_0_0_1px_var(--hud-ring)]"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               />
             )}

@@ -17,6 +17,8 @@
   --color-hairline: rgb(15 23 42 / 0.08);
   --color-paper: #ffffff;
 
+  --color-gold: #e8b54a;
+  --color-gold-ink: #1a1406;
   --color-cobalt: #2563eb;
   --color-cobalt-soft: #dbe7fe;
   --color-emerald: #059669;
@@ -162,8 +164,29 @@
     --tone-text-slate: #475569;
   }
 
+  /* The whole platform on the dark stage: navy canvas, dark cards, gold accent. */
+  html[data-stage='dark'] body {
+    background:
+      radial-gradient(120% 90% at 30% 0%, #0f1a33 0%, #0a1224 42%, #060b17 100%),
+      #070c18;
+  }
+
   [data-stage='dark'] {
     color-scheme: dark;
+    --color-paper: #101a2e;
+    --color-porcelain: #0d1528;
+    --color-studio: #070c18;
+    --color-studio-2: #0b1324;
+    /* Slate overlays (bg-slate-900/[0.05] and friends) lift instead of shade on dark. */
+    --color-slate-900: #ffffff;
+    --color-cobalt: #3b82f6;
+    --color-cobalt-soft: rgb(59 130 246 / 0.16);
+    --color-emerald: #10b981;
+    --color-emerald-soft: rgb(16 185 129 / 0.16);
+    --color-amber: #f59e0b;
+    --color-amber-soft: rgb(245 158 11 / 0.16);
+    --color-crimson: #ef4444;
+    --color-crimson-soft: rgb(239 68 68 / 0.16);
     --color-ink: #e8eef7;
     --color-ink-2: #cdd6e3;
     --color-muted: #a6b3c6;
@@ -225,7 +248,7 @@
     background: var(--hud-sunken);
   }
   .paper {
-    background: #fff;
+    background: var(--color-paper);
     border: 1px solid var(--color-hairline);
     box-shadow: var(--shadow-paper);
   }
@@ -238,9 +261,10 @@
   }
 
   .eyebrow {
+    font-family: var(--font-mono);
     font-size: 10px;
     font-weight: 600;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--color-muted);
   }

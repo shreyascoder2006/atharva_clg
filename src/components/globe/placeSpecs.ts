@@ -45,6 +45,22 @@ const AMBIENT_ENDPOINTS: [Place, RouteId[], LabelSpec['align']?][] = [
   [PLACES.bom, ['ambAirBomLos'], 'left'],
   [PLACES.los, ['ambAirBomLos'], 'left'],
   [PLACES.chongqing, ['ambRailChongqingDuisburg']],
+  [PLACES.portKlang, ['ambChennaiPortKlang']],
+  [PLACES.cochin, ['ambCochinDurban'], 'left'],
+  [PLACES.durban, ['ambCochinDurban', 'ambJnptDurban']],
+  [PLACES.vizag, ['ambVizagChittagong']],
+  [PLACES.chittagong, ['ambVizagChittagong']],
+  [PLACES.fremantle, ['ambSingaporeFremantle'], 'left'],
+  [PLACES.del, ['ambAirDelDxb']],
+  [PLACES.dxb, ['ambAirDelDxb'], 'below'],
+  [PLACES.sin, ['ambAirBlrSin'], 'below'],
+  [PLACES.maa, ['ambAirMaaLhr']],
+  [PLACES.lhr, ['ambAirMaaLhr'], 'left'],
+  [PLACES.ccu, ['ambAirCcuHkg']],
+  [PLACES.hkg, ['ambAirCcuHkg']],
+  [PLACES.gru, ['ambAirGruMad'], 'left'],
+  [PLACES.mad, ['ambAirGruMad'], 'left'],
+  [PLACES.dadri, ['ambRailJnptDadri']],
 ];
 
 const GLOBAL = 1.5;

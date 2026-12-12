@@ -8,9 +8,11 @@ The Control Tower shows the real Earth from orbit, rendered from NASA imagery wi
 - **SHP-2611-0519**: a cold-chain air shipment from Bengaluru to Frankfurt.
 - **SHP-2611-0494**: a sea shipment from Surat via Mundra to Jebel Ali, held at customs.
 
-Fourteen ambient trade corridors (sea, air and rail) run behind them across every continent. Six watch-list shipments ride those corridors.
+Twenty-six ambient trade corridors (sea, air and rail) run behind them across every continent. Eleven watch-list shipments ride those corridors.
 
-The app works like an operating system with seven dashboards. A rail on the left switches between seven full-screen workspaces. All of them share one client-side store, so an action in one workspace shows up in every other immediately. There is no backend: every interaction runs on pre-seeded demo data in the browser.
+Zoom into a port or a road on the globe and it opens a **live view**: a full 3D scene at street level. In a port, a container ship lies alongside while ship-to-shore cranes load it. Terminal trucks shuttle boxes from the yard. On a road, the shipment's own truck drives through live traffic, past the hazards drivers have reported. There are eight live views: six ports and two highway stretches.
+
+The app works like an operating system with seven dashboards. A grouped sidebar on the left switches between seven full-screen workspaces. Every page shares one dark navy and gold design. All of them share one client-side store, so an action in one workspace shows up in every other immediately. There is no backend: every interaction runs on pre-seeded demo data in the browser.
 
 - **Live prototype:** [round1atharva.vercel.app](https://round1atharva.vercel.app). This is the link on the pitch deck. It may lag behind the latest commit on this branch.
 - **Submission material** (deck, videos, presenter script) is in [`deliverables/`](deliverables/README.md).
@@ -23,6 +25,7 @@ The app works like an operating system with seven dashboards. A rail on the left
 - [Browser and GPU requirements](#browser-and-gpu-requirements)
 - [URL options](#url-options)
 - [Workspaces](#workspaces)
+- [Live views](#live-views)
 - [A two-minute demo](#a-two-minute-demo)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [What changed](#what-changed)
@@ -55,7 +58,7 @@ Open http://localhost:5173.
 | `npm run preview` | Serves the production build locally |
 | `npm run typecheck` | TypeScript only |
 | `npm run lint` | ESLint (typescript-eslint, react-hooks, react-refresh) |
-| `npm test` | Vitest: 57 tests in 5 files (see [Testing](#testing-and-verification)) |
+| `npm test` | Vitest: 64 tests in 5 files (see [Testing](#testing-and-verification)) |
 | `npm run gen:land` | Regenerates `src/data/land-paths.json` and `src/data/vectors.json` from Natural Earth (dev dependency) |
 | `npm run gen:dots` | Regenerates the original globe's dot matrix |
 
@@ -67,6 +70,7 @@ To deploy, serve `dist/` from any static host. Configure an SPA fallback to `ind
 - The Control Tower downloads about **23 MB** of Earth imagery on desktop. A 2k day map arrives first so the globe appears quickly, then the full 8k/4k set streams in. Phones and smaller GPUs get 4k maps.
 - If the GPU can't draw the photoreal globe, the stage tells you so and offers a fix instead of going black. See [Troubleshooting](#troubleshooting).
 - The six dashboards are ordinary DOM pages and run on any machine.
+- The live views are the heaviest scenes, with shadows, ambient occlusion and thousands of instanced vehicles, trees and containers. They are built for a discrete or recent integrated GPU. Without hardware acceleration (software rendering) they still draw correctly, but at a few frames per second.
 
 ## URL options
 
@@ -76,22 +80,40 @@ To deploy, serve `dist/` from any static host. Configure an SPA fallback to `ind
 | `?globe=classic` | The original light "porcelain" globe and Control Tower, for comparison or for weak GPUs |
 | `?globe=orbital` | Forces the photoreal stage |
 | `?perf=1` | Shows an overlay with fps, frame time, draw calls and `renderer.info`, to check the 55 fps target |
+| `?live=<id>` | Opens a live view straight away. The ids are `jnpt`, `mundra`, `rotterdam`, `jebelAli`, `singapore`, `durban`, `expressway` and `nh48-gujarat`. The URL keeps this parameter while a live view is open, so the link can be shared. |
 
-Parameters combine, e.g. `/?globe=classic&perf=1`. The dashboards always use the light theme, whichever stage is chosen.
+Parameters combine, e.g. `/?live=jnpt&perf=1`. The whole app follows the stage: the dark navy and gold design by default, and the original light theme with `?globe=classic`.
 
 ## Workspaces
 
-The rail is 72 px of icons, or 240 px with labels (toggle with the button at the bottom or `[`). On phones it becomes a bottom tab bar. It carries live badges:
+The sidebar is 248 px with labels, or a 72 px rail of icons (toggle with the button at the bottom or `[`). It starts expanded on screens 1360 px and wider. On phones it becomes a bottom tab bar.
+
+From the top, the sidebar holds:
+- the brand;
+- a user card showing the role you are acting as (click it to switch role);
+- the workspaces in three groups (**Operations**, **Trade & partners**, **Money & impact**), with counts of shipments, documents and partners;
+- a collapsible **Live views** list with all eight scenes.
+
+The active workspace is marked with a gold pill and bar. The sidebar also carries live badges:
 - a red dot on Documents while a mismatch is open;
 - the unread count on Comms;
 - an amber dot on Financials while demurrage accrues;
 - a crimson pulse on the Control Tower during a disruption.
 
-On the dashboards, the role you are acting as sits at the bottom of the rail; click it to switch. On the Control Tower, the role picker is in the command bar.
+On the Control Tower, the role picker is also in the command bar.
+
+Every dashboard has the same frame:
+- **Header:** a breadcrumb eyebrow (`Group › Workspace`, the workspace in gold), a *Synthetic demo data* pill, the title, then a search field (`⌘K`), a live IST clock and the role switcher.
+- **Info strip** under the header, with three cells:
+  - **Use**: what the page is for;
+  - **Solves**: the problem it removes;
+  - **Today at HH:MM IST**: the most urgent live fact (an open disruption, a document mismatch, the Mundra customs hold, or "Every live corridor on plan").
+- **KPI cards** with a glowing dot, a mono uppercase label and the icon on the right.
+- **Gold** is kept for primary actions; cobalt, emerald, amber and crimson are kept for status.
 
 | # | Workspace | URL | What it does |
 | --- | --- | --- | --- |
-| 1 | **Control Tower** | `/` | The real Earth from orbit (NASA day and night imagery, clouds, a thin atmosphere, stars), carrying the main shipment's arc, a rotating radar aura and a telemetry pin tethered to the cargo, plus the 14 ambient trade lanes. Around the globe are four surfaces only: a **command bar** (shipment switcher, role, clock, Simulate, overflow menu); a **context panel** (Next step, then Overview, Documents and Activity tabs); the **4D timeline**; and a **lens control** with Layers. |
+| 1 | **Control Tower** | `/` | The real Earth from orbit (NASA day and night imagery, clouds, a thin atmosphere, stars), carrying the main shipment's arc, a rotating radar aura and a telemetry pin tethered to the cargo, plus the 26 ambient trade lanes and tags for the eight live views. Around the globe are four surfaces only: a **command bar** (shipment switcher, role, clock, Simulate, overflow menu); a **context panel** (Next step, then Overview, Documents and Activity tabs); the **4D timeline**; and a **lens control** with Layers. |
 | 2 | **Shipments & Fleet Command** | `/shipments` | A KPI strip with sparklines (active, 94.2% on-time, at-risk, cargo value), plus search and filters (All / Active / At Risk / Cleared). Shipments show as a table or as corridor cards. Each has a multi-modal progress bar, an expandable milestone stepper, its status, CO₂e, the baton holder and **Track on 3D Globe →**. **+ New Shipment** books one of four real lanes and draws the new corridor on the globe. |
 | 3 | **Document Vault & AI X-Ray Studio** | `/documents` | The Invoice, Packing List and e-BL side by side, with live bezier connectors between their fields. Hover a field to trace it across all three documents. **Run AI Verification Scan** sweeps a beam over them and reports what it found. The seeded discrepancy pulses crimson until you click **Resolve with AI & Re-Sync**. Below sits an RBAC document matrix with OCR confidence, and the e-BL chain of custody with real, verifiable SHA-256 hashes (copy one to get a toast). |
 | 4 | **Partner Marketplace & Quotes** | `/partners` | Priority sliders and presets (Lowest Cost, Fastest Transit, Greenest CO₂e) re-score and re-rank four forwarder bids live. Bids carry Best Value / Fastest Customs / Lowest Carbon / Most Reliable badges, radial gauges and a head-to-head scorecard. **Assign Partner** swaps the forwarder everywhere: the HUD, the escrow payee, the ledger and comms. |
@@ -104,6 +126,55 @@ To see the sync, do one of these, then visit the other workspaces:
 - assign a partner in `/partners`;
 - post in `/comms`;
 - simulate a disruption on the globe.
+
+## Live views
+
+A live view is a full-screen 3D scene of one place on the network, docked to the right of the sidebar. There are five ways in:
+- **Zoom in on the globe.** Below about 900 km a gold *Live view* tag fades in over each place. Click it. Or keep scrolling: once you are within about 45 km of the ground, three quick wheel notches with the pointer near the tag drop you into the scene.
+- **The sidebar**: the *Live views* list.
+- **The command palette**: `⌘K` / `Ctrl+K` on any dashboard, then type a port or road.
+- **The command bar's overflow menu** (`⋯`) on the Control Tower.
+- **A link**: `?live=jnpt` and so on (see [URL options](#url-options)).
+
+`Esc`, or the back button at the top left, returns to where you came from.
+
+| Live view | Kind | What you see |
+| --- | --- | --- |
+| **JNPT · Nhava Sheva**, Berth 4 | Port | MV Konkan Meridian loading for Rotterdam, with the flagship container tagged in the bay plan |
+| **Mundra**, MICT Berth 2 | Port | The feeder holding the slot for SHP-2611-0494's yarn box, with the open RMS query on the scene while the hold lasts |
+| **Rotterdam**, Maasvlakte II Berth 7 | Port | A 366 m mega-vessel discharging, on flat North Sea land with a wind farm behind |
+| **Jebel Ali**, Terminal 3 Berth 12 | Port | A transhipment hub on a dry Gulf coast with a city skyline |
+| **Singapore**, Pasir Panjang Berth 21 | Port | The busiest transhipment port, on the Shanghai–JNPT lane |
+| **Durban**, Pier 2 | Port | Indian tractors, pharma and spices arriving from JNPT and Kochi |
+| **Mumbai–Pune Expressway**, Khalapur km 38 | Road | The flagship truck heading to JNPT Gate 4, below the Sahyadri escarpment and beside a lake |
+| **NH-48 · Gujarat**, Bharuch–Vadodara | Road | The Surat yarn truck heading to Mundra, through dry, flat farmland and a wind farm |
+
+**Port scenes** are built from real proportions:
+- a container ship sized from its length and beam, with hatch covers, lashing bridges, a superstructure and funnel, and bays of colour-coded boxes;
+- three to five ship-to-shore cranes, depending on the ship's length, whose trolleys and spreaders lift boxes between the quay and the ship;
+- terminal trucks shuttling between the cranes and the yard;
+- RTGs working the stacks;
+- a reefer stack, the gate, light masts, tugs, and the hills, skyline or flat land behind.
+
+**Road scenes** have:
+- a curving, graded highway with lanes, a median, steel and jersey barriers, gantry signs, streetlights and a toll plaza;
+- three lanes of instanced traffic with car-following and toll slowdowns, and headlamps and tail lamps at night;
+- the shipment's truck under a gold beacon;
+- roadside hazards from the driver app (an unmarked barricade, a pedestrian crossing, a fallen branch);
+- painted fields, forests, villages, power pylons and terrain on both sides.
+
+After **Simulate → 6-Hour Highway Delay**, while the truck has not gated in, the expressway shows a police hold with a queue backing up behind it and a crimson label for the pile-up in the Khandala ghat.
+
+Every live view has the same controls:
+- **Labels:** pill labels on stems with ground rings, coloured by status. Overlapping labels stack on longer stems instead of hiding each other.
+- **Info card:** the place, what is happening there and the shipment it belongs to.
+- **Camera poses:**
+  - ports: *Overview*, *Crane*, *Yard* and *Gate*;
+  - roads: *Overview*, *Follow truck*, *Low*, *Top* and, during an incident, *Incident*.
+- **Time of day:** *Day*, *Dusk*, *Night* and *Live*. *Live* uses the real sun position over the place at its local time.
+- **Monsoon rain** and, on roads, a **Congestion heat** overlay.
+
+Lighting comes from a procedural sky, a sun, image-based lighting and distance fog. The frame then goes through ambient occlusion, bloom and ACES tone mapping. Layouts, vessels, cranes and traffic are generated, not surveyed, and every scene says so.
 
 ## A two-minute demo
 
@@ -141,17 +212,18 @@ To see the sync, do one of these, then visit the other workspaces:
     - the Suez Canal, with a moving convoy.
 
     Each has piers, colour-coded container stacks, gantry cranes with moving trolleys, water ripples and small labels (`Berth 4 · JNPT`, `Gate-In Lane`, `Customs Yard`).
+14. **Live view.** Keep zooming into JNPT until the gold *Live view* tag appears, then click it. The camera flies down to Berth 4, where the cranes are loading MV Konkan Meridian. Try the *Crane* pose, then switch to *Night*. Press `Esc`, then open the *Mumbai–Pune Expressway* from the sidebar and choose *Follow truck*.
 
 ## Keyboard shortcuts
 
 | Keys | Action |
 | --- | --- |
 | `Alt`/`Option` + `1`–`7` | Jump between workspaces |
-| `[` | Toggle the rail between icons and labels |
+| `[` | Toggle the sidebar between icons and labels |
 | `1`–`4` | Switch role (Exporter, Forwarder, Customs Broker, Transporter) |
-| `⌘K` / `Ctrl+K` | Shipment switcher |
+| `⌘K` / `Ctrl+K` | On the Control Tower: the shipment switcher. On the dashboards and in live views: the command palette (workspaces, shipments, live views; arrows to move, `Enter` to open) |
 | `F` | Focus mode: the globe only, for presenting |
-| `Esc` | Close overlays or leave focus mode |
+| `Esc` | Leave a live view, close overlays or the palette, or leave focus mode |
 | `←` / `→` (timeline) | Step through time; hold `Shift` for 6 h steps |
 | `Home` / `End` (timeline) | Jump to the start or end |
 | `L` (timeline) | Back to live |
@@ -162,7 +234,25 @@ Menus support arrow keys and `Esc`, and focus returns to the control that opened
 
 The project grew in phases. The newest changes are first.
 
-### Graphics robustness (latest)
+### Live views, more lanes and one design (latest)
+
+- **Live views.** Eight street-level 3D scenes: six container terminals and two highway stretches. They open from the globe, the sidebar, the palette, the overflow menu or a `?live=` link (see [Live views](#live-views)). Each is a separate lazy-loaded canvas (about 99 kB), and the globe stops rendering while one is open.
+- **Twelve more trade corridors (26 in all):**
+  - six sea lanes: Chennai–Port Klang, Kochi–Durban, Visakhapatnam–Chattogram, Singapore–Fremantle via the Lombok Strait, Santos–Rotterdam, JNPT–Durban via the Mozambique Channel;
+  - five air lanes: Delhi–Dubai, Bengaluru–Singapore, Chennai–London Heathrow, Kolkata–Hong Kong, São Paulo–Madrid;
+  - the Western Dedicated Freight Corridor by rail, JNPT–Dadri.
+
+  Ambient arcs are brighter. Five new watch-list shipments (11 in all) ride the new lanes, each with its own costs. The sea-lane test checks the new lanes stay off land.
+- **One design across the app.** Every page, the HUD and the modals now share the dark navy and gold design of the Control Tower:
+  - the grouped sidebar with a user card, counts and the live-view list;
+  - the same page header, *Use / Solves / Today at* strip and KPI cards on every dashboard;
+  - gold primary buttons;
+  - status colours lifted for contrast on navy;
+  - a `⌘K` command palette.
+
+  Colours come from tokens: the dark stage re-points them, so `?globe=classic` still gives the original light theme.
+
+### Graphics robustness
 
 - **No more black globe on Windows GPUs.** Chrome on Windows runs WebGL through Direct3D, where `pow()` of a negative number returns NaN. Some shaders produced NaN pixels on the night side, and bloom spread them over the whole frame. Every `pow()` now takes a non-negative base, a zero-length normal is no longer normalised, and the surface clamps its output before bloom.
 - **Graceful failure instead of a blank stage.** If the GPU driver resets, a shader won't compile, the browser has no WebGL 2, or the frame comes back solid black, the stage explains what happened and names the GPU. It offers **Reload globe** (remounts the canvas) or **Use the classic globe**.
@@ -225,7 +315,9 @@ src/
   data/shipment.ts          Seeded universe: parties, places, routes, milestones, documents,
                             escrow, disruptions + recovery options, ports, ULIP connectors
   data/fleet.ts             The three live shipments (parties, camera zones, docs, escrow)
-                            and the 14 ambient corridors
+                            and the 26 ambient corridors
+  data/liveViews.ts         The eight live views: place, kind, biome, backdrop, vessel,
+                            the shipment each belongs to, and what is happening there
   data/lanes.ts             The four bookable lanes behind "+ New Shipment"
   data/portfolio.ts         Watch-list shipments on the ambient corridors, KPI trends
   data/partners.ts          Marketplace partners, per-shipment quotes, badge logic
@@ -238,7 +330,8 @@ src/
                             status, baton holder, escrow; unit-tested
   lib/fleet.ts              Schedules for the air shipment and the Mundra customs hold
   lib/route.ts              Dense route polylines with elevated hops between chokepoints
-  lib/routes.ts             The seven workspaces and their URLs
+  lib/routes.ts             The seven workspaces, their URLs, sidebar groups and the
+                            Use / Solves lines of each page
   lib/stage.ts              Dark orbital vs classic stage (?globe=classic|orbital)
   lib/sun.ts                Subsolar point (NOAA) for the real-sun mode
   lib/iso6346.ts, hash.ts   Container check digits; SHA-256 with a fallback
@@ -249,14 +342,22 @@ src/
                             (SpaceStage), the shared sun, camera rig, corridor arcs, vehicles,
                             route picking, vector lines, port dioramas, sonar, pillars, ULIP
                             pulse, the anchor projector with label priorities and collision,
-                            GlobeHealth (graphics failure detection and recovery) and the
-                            ?perf=1 probe
+                            GlobeHealth (graphics failure detection and recovery), the
+                            ?perf=1 probe, and LiveAnchors (the live-view tags and the
+                            zoom-in hand-off)
   components/overlay/       DOM labels, corridor tooltip and the telemetry pin, on 3D anchors
   components/hud/           Command bar, context panel (Next step + tabs, one panel model for
                             all shipments), lens control + Layers, timeline + escrow,
                             Co-Pilot, toasts, popover/menu primitive
-  components/shell/         Navigation rail, layout constants, and hudLayout.ts: the one
-                            source of HUD geometry for the panels and the globe's framing
+  components/shell/         Grouped sidebar, command palette (⌘K), layout constants, and
+                            hudLayout.ts: the one source of HUD geometry for the panels
+                            and the globe's framing
+  components/live/          Live views (lazy-loaded): LiveView (shell, camera poses, time
+                            of day, controls), environment (sky, sun, fog, rain, post
+                            effects), textures (water, ground, road, facades, lettering),
+                            scenery (terrain, trees, buildings, light masts), labels
+                            (projected pills with stacking), port/ (ship, cranes, yard,
+                            terminal) and road/ (highway, traffic, toll, hazards)
   components/dash/          Dashboard kit (page frame, glass cards, gauges), portfolio hook,
                             multi-modal progress track, document status
   components/pages/         The six dashboards, each lazy-loaded as its own chunk
@@ -278,6 +379,8 @@ Design decisions that matter:
 - **Level of detail from altitude.** `frame.ts` computes the camera altitude once per frame, and every level-of-detail blend reads from it: vehicles, coastlines, borders, waves, fine relief, arc thinning and the height of ground legs. Each effect cross-fades rather than popping in.
 - **A masked detail surface.** At port scale, a land/coast/shelf mask drives the globe material's roughness, shelf tint and relief. The mask is a global texture plus six high-resolution port patches, and a patch is sampled only when the camera is low enough to need it and the patch faces the camera.
 - **Picking in screen space.** Because the arcs are inflated in the shader, raycasting their thin geometry would miss. Instead, route samples are projected to the screen and the pointer is tested against each segment in pixels, skipping anything behind the globe.
+- **Live views are their own canvas.** A live view mounts a second R3F canvas over the stage, and the globe's frameloop stops while it is open, so only one scene renders at a time. Everything repeated in a scene (containers, cars, trees, lamps) is instanced, and the ground and road surfaces are painted into canvas textures once at load.
+- **Tokens, not colours.** Components use theme tokens (`bg-paper`, `border-hairline`, `var(--hud-ring)`, `text-ink`), never literal whites or slates. `main.tsx` puts the stage on `<html data-stage>`, and the dark stage re-points the tokens, so one set of components serves both themes.
 - **Fail visibly, not black.** `GlobeHealth` listens for context loss, shader compile errors and black frames, and `healthState.ts` shares the first failure with the stage notice. Shaders avoid undefined maths (`pow` of a negative base) that some drivers turn into NaN.
 
 ## Repository layout
@@ -302,14 +405,14 @@ Design decisions that matter:
 npm test
 ```
 
-There are 57 tests in five files:
+There are 64 tests in five files:
 
 | File | Covers |
 | --- | --- |
 | `src/lib/schedule.test.ts` | Baseline schedule, statuses, baton and escrow, disruptions and recovery, fleet schedules, ISO 6346, SHA-256 fallback, data integrity |
 | `src/lib/dashboards.test.ts` | Routes, partner scoring, workflow actions from the dashboards, comms, finance |
 | `src/lib/phase9.test.ts` | Lane templates, partner marketplace |
-| `src/data/ambient.test.ts` | Ambient corridors, and every sea lane staying off land at 10 km steps |
+| `src/data/ambient.test.ts` | All 26 ambient corridors, their endpoints and watch-list shipments, and every sea lane staying off land at 10 km steps |
 | `src/lib/sun.test.ts` | The subsolar point |
 
 `npm run typecheck` and `npm run lint` should also pass before a commit. The `scripts/redesign-*.cjs` scripts re-capture the audit's views and performance numbers with Playwright; `redesign-capture.cjs` fails if it finds overlapping labels.
@@ -322,12 +425,14 @@ There are 57 tests in five files:
 | "This browser cannot draw the 3D globe" | Use a current Chrome, Edge, Firefox or Safari, and check that hardware acceleration is on in the browser settings. |
 | The globe is slow | Open `/?perf=1` to see the frame rate. On laptops, plug in the power. `?globe=classic` is lighter. |
 | A dashboard URL gives 404 on a deployed copy | Configure the host's SPA fallback to `index.html`. |
+| A live view is slow or stutters | It is the heaviest scene in the app. Check that hardware acceleration is on, plug in a laptop, and use a smaller window. *Top* and *Overview* poses draw less than *Low*. |
 | `npm install` fails | Check `node -v` is 22.5 or newer. |
 
 ## Notes, data and credits
 
 - **The data is fictional:** companies, people, vessel and document numbers. Coordinates, UN/LOCODEs and ULIP connector names are real. The container number passes ISO 6346 check-digit validation.
 - **Timing.** Demurrage accrues on a demo clock (1 s = 1 h) so the counter visibly moves. Everything else runs in real time from page load.
+- **Live views.** Port names, berths, coordinates and UN/LOCODEs are real. Terminal layouts, vessels, crane counts, traffic and roadside hazards are generated, not surveyed. In *Live* the light follows the real sun over the place.
 - **Terrain.** At port scale, the land relief is procedural noise shaped by the land mask, not a real elevation model. Container yards and cranes are stylised, not surveyed layouts.
 - **Camera.** Zoom uses the `camera-controls` rig, damped through `smoothTime`. Orbit and dolly speeds scale with altitude, and the minimum distance stops 16–20 km above the surface.
 - **Partners.** Partner names (Maersk India, BlueDart Global, Allcargo Multimodal, DHL Global Forwarding) are used for illustration only. Their quotes, scores, contacts and volumes are invented demo data, and the marketplace page says so.

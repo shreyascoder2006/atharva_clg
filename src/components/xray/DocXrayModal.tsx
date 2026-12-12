@@ -283,7 +283,7 @@ export function XrayStudio({ shipment, onClose, onContinue }: { shipment: Shipme
         </div>
       </div>
 
-      <footer className="hairline flex flex-wrap items-center gap-4 border-t bg-white/70 px-6 py-4">
+      <footer className="hairline flex flex-wrap items-center gap-4 border-t bg-paper/70 px-6 py-4">
         <AnimatePresence mode="wait" initial={false}>
           {!seeded ? (
             <motion.div key="clean" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-w-0 flex-1 items-center gap-3">

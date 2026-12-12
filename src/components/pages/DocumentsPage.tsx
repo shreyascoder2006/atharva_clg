@@ -105,7 +105,7 @@ function AccessChip({ role, access, me }: { role: Role; access: Access; me: bool
       : access === 'view'
         ? { color: hex, background: 'white', boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 45%, transparent)` }
         : access === 'redacted'
-          ? { color: TONE_HEX.amber, background: `color-mix(in oklab, ${TONE_HEX.amber} 10%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${TONE_HEX.amber} 30%, transparent)` }
+          ? { color: TONE_HEX.amber, background: `color-mix(in oklab, ${TONE_HEX.amber} 10%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${TONE_HEX.amber} 30%, transparent)` }
           : { color: '#94A3B8', background: 'rgba(15,23,42,0.04)' };
   return (
     <span
@@ -127,7 +127,7 @@ function AccessLegend() {
           <span
             className="h-2.5 w-2.5 rounded-sm"
             style={{
-              background: a === 'full' ? TONE_HEX.cobalt : a === 'redacted' ? `color-mix(in oklab, ${TONE_HEX.amber} 25%, white)` : a === 'view' ? 'white' : 'rgba(15,23,42,0.08)',
+              background: a === 'full' ? TONE_HEX.cobalt : a === 'redacted' ? `color-mix(in oklab, ${TONE_HEX.amber} 25%, var(--color-paper))` : a === 'view' ? 'var(--color-paper)' : 'rgba(15,23,42,0.08)',
               boxShadow: a === 'view' ? `inset 0 0 0 1px ${TONE_HEX.cobalt}` : undefined,
             }}
           />
@@ -145,7 +145,7 @@ function DocCard({ doc, role, state }: { doc: DocMeta; role: Role; state: DocSta
   return (
     <motion.div
       layout
-      className="relative overflow-hidden rounded-2xl border bg-white p-3.5 shadow-[0_1px_2px_rgb(15_23_42/0.04)]"
+      className="relative overflow-hidden rounded-2xl border bg-paper p-3.5 shadow-[0_1px_2px_rgb(15_23_42/0.04)]"
       style={{ borderColor: state.tone === 'crimson' ? 'rgba(220,38,38,0.35)' : 'rgba(15,23,42,0.08)' }}
     >
       <div className={locked ? 'pointer-events-none blur-[3px] select-none' : ''}>
@@ -197,7 +197,7 @@ function DocCard({ doc, role, state }: { doc: DocMeta; role: Role; state: DocSta
         </div>
       </div>
       {locked && (
-        <div className="absolute inset-0 grid place-items-center bg-white/55 p-3 text-center">
+        <div className="absolute inset-0 grid place-items-center bg-paper/55 p-3 text-center">
           <div>
             <span className="mx-auto grid h-8 w-8 place-items-center rounded-full bg-slate-900/[0.06] text-muted">
               <Lock size={14} />
@@ -365,7 +365,7 @@ function ChainOfCustody({ id }: { id: ShipmentId }) {
               >
                 <Icon size={16} />
                 {s.status === 'signed' && (
-                  <span className="absolute -right-0.5 -bottom-0.5 grid h-4 w-4 place-items-center rounded-full bg-white text-emerald shadow-[0_0_0_1px_rgb(5_150_105/0.3)]">
+                  <span className="absolute -right-0.5 -bottom-0.5 grid h-4 w-4 place-items-center rounded-full bg-paper text-emerald shadow-[0_0_0_1px_rgb(5_150_105/0.3)]">
                     <Check size={10} strokeWidth={3} />
                   </span>
                 )}
@@ -463,14 +463,14 @@ function Verifier({ doc, steps, hashes, index }: { doc: string; steps: Step[]; h
   };
 
   return (
-    <div className="mt-4 rounded-2xl bg-[#F7F9FC] p-4 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.06)]">
+    <div className="mt-4 rounded-2xl bg-[#F7F9FC] p-4 shadow-[inset_0_0_0_1px_var(--hud-ring)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="eyebrow">Signature {index + 1} · {steps[index].party}</div>
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => void copy()}
             aria-label="Copy SHA-256 hash"
-            className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-muted transition-colors hover:bg-white hover:text-ink"
+            className="inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-muted transition-colors hover:bg-paper hover:text-ink"
           >
             {copied ? <Check size={12} className="text-emerald" /> : <Copy size={12} />} {copied ? 'Copied' : 'Copy'}
           </button>
@@ -488,7 +488,7 @@ function Verifier({ doc, steps, hashes, index }: { doc: string; steps: Step[]; h
           <span key={q}>{hash.slice(q * 16, q * 16 + 16)}</span>
         ))}
       </div>
-      <pre className="num scroll-quiet mt-3 max-h-[150px] overflow-auto rounded-xl bg-white p-3 text-[10.5px] leading-relaxed text-muted shadow-[inset_0_0_0_1px_rgb(15_23_42/0.06)]">
+      <pre className="num scroll-quiet mt-3 max-h-[150px] overflow-auto rounded-xl bg-paper p-3 text-[10.5px] leading-relaxed text-muted shadow-[inset_0_0_0_1px_var(--hud-ring)]">
         {JSON.stringify(payload, null, 2)}
       </pre>
       <AnimatePresence>

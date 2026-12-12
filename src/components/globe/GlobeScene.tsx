@@ -22,6 +22,7 @@ import { VectorLines } from './VectorLines';
 import { RoutePicker } from './RoutePicker';
 import { ShipmentMarkers } from './ShipmentMarkers';
 import { SiteAnchors } from './SiteAnchors';
+import { LiveAnchors } from './LiveAnchors';
 import { SonarField } from './SonarField';
 import { GlobePost, SpaceBackdrop } from './SpaceStage';
 import { Stars } from './Stars';
@@ -46,9 +47,10 @@ const SMALL_SCREEN = typeof window !== 'undefined' && Math.min(window.innerWidth
 export function GlobeScene({ active = true }: { active?: boolean }) {
   const twinOpen = useShipment((s) => s.twin === 'open');
   const siteOpen = useShipment((s) => s.site !== null);
+  const liveOpen = useShipment((s) => s.live !== null);
   // Off the Control Tower, or under a site twin, the canvas stays mounted (no context
   // loss, no reload flicker on the way back) but stops rendering entirely.
-  const running = active && !twinOpen && !siteOpen;
+  const running = active && !twinOpen && !siteOpen && !liveOpen;
   // Bumped only by "Reload globe" after a graphics failure; otherwise the canvas is
   // never remounted.
   const [epoch, setEpoch] = useState(0);
@@ -111,6 +113,7 @@ function GlobeStage({ running }: { running: boolean }) {
         <UlipPulse />
         <PlaceLabels />
         {SITE_TWINS && <SiteAnchors />}
+        <LiveAnchors />
         <ShipmentMarkers />
         {/* Last, so it projects labels after everything has moved this frame. */}
         <AnchorProjector />

@@ -9,7 +9,7 @@ import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Textu
 
 const cache = new Map<string, Texture>();
 
-function canvas(w: number, h = w) {
+export function canvas(w: number, h = w) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -17,7 +17,7 @@ function canvas(w: number, h = w) {
 }
 
 /** Seeded value noise, tileable over `period` cells. */
-function makeNoise(seed: number) {
+export function makeNoise(seed: number) {
   const p = new Uint8Array(512);
   let s = seed;
   for (let i = 0; i < 256; i++) p[i] = i;
@@ -43,7 +43,7 @@ function makeNoise(seed: number) {
 }
 
 /** Fractal noise in [0, 1], tileable on a `size`-pixel square. */
-function fbm(noise: ReturnType<typeof makeNoise>, x: number, y: number, size: number, base: number, octaves: number) {
+export function fbm(noise: ReturnType<typeof makeNoise>, x: number, y: number, size: number, base: number, octaves: number) {
   let total = 0;
   let amp = 1;
   let norm = 0;
@@ -56,7 +56,7 @@ function fbm(noise: ReturnType<typeof makeNoise>, x: number, y: number, size: nu
   return total / norm;
 }
 
-function finish(c: HTMLCanvasElement, color: boolean, repeat: [number, number] = [1, 1]): Texture {
+export function finish(c: HTMLCanvasElement, color: boolean, repeat: [number, number] = [1, 1]): Texture {
   const t = new CanvasTexture(c);
   t.colorSpace = color ? SRGBColorSpace : NoColorSpace;
   t.wrapS = t.wrapT = RepeatWrapping;
@@ -66,7 +66,7 @@ function finish(c: HTMLCanvasElement, color: boolean, repeat: [number, number] =
 }
 
 /** A normal map from a height field (Sobel), in tangent space. */
-function heightToNormal(height: Float32Array, w: number, h: number, strength: number) {
+export function heightToNormal(height: Float32Array, w: number, h: number, strength: number) {
   const c = canvas(w, h);
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(w, h);
@@ -86,7 +86,7 @@ function heightToNormal(height: Float32Array, w: number, h: number, strength: nu
   return c;
 }
 
-function memo<T extends Texture>(key: string, make: () => T): T {
+export function memo<T extends Texture>(key: string, make: () => T): T {
   const hit = cache.get(key);
   if (hit) return hit as T;
   const t = make();

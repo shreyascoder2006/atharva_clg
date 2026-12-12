@@ -57,12 +57,12 @@ const REVEAL_MS = 1700;
 /** Opacity of a shipment that is on the network but not in focus. */
 const BACKGROUND_OPACITY = 0.35;
 /** Ambient network corridors: other trade, drawn as hairlines so the hero always wins. */
-const AMBIENT_OPACITY = STAGE === 'dark' ? 0.18 : 0.22;
+const AMBIENT_OPACITY = STAGE === 'dark' ? 0.34 : 0.26;
 /** While the camera is down at regional altitude over a live shipment, the network recedes further. */
-const AMBIENT_REGIONAL_OPACITY = 0.1;
+const AMBIENT_REGIONAL_OPACITY = 0.14;
 /** A hovered or focused corridor. */
 const AMBIENT_LIT_OPACITY = 0.6;
-const AMBIENT_COMET_GAIN = 0.4;
+const AMBIENT_COMET_GAIN = 0.65;
 /** Comet speed relative to sea lanes: aircraft visibly outrun ships, trains sit between. */
 const MODE_SPEED: Record<AmbientRoute['mode'], number> = { sea: 1, air: 1.6, rail: 1.2 };
 
@@ -301,7 +301,7 @@ function AmbientArc({ lane, routeId, seed, booked = false }: { lane?: AmbientRou
     const k = 1 - Math.exp(-dt * 6);
     const on = st.focus?.routeId === routeId || pick.ambient === routeId ? 1 : 0;
     lit.current += (on - lit.current) * k;
-    u.uPx.value = lerp(booked ? 1.1 : 0.72, 1.5, lit.current) * lerp(1, 0.6, frame.lod.thin);
+    u.uPx.value = lerp(booked ? 1.1 : 0.95, 1.6, lit.current) * lerp(1, 0.6, frame.lod.thin);
     u.uColor.value.copy(tint).lerp(full, lit.current);
     if (booked) {
       u.uCometGain.value = lerp(1.0, 1.4, lit.current);

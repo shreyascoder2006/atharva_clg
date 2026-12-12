@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Box, ChevronRight, Factory, Navigation, Plane, Ship, TrainFront, Warehouse } from 'lucide-react';
+import { Box, ChevronRight, Factory, Navigation, Plane, Ship, TrainFront, Truck, Warehouse } from 'lucide-react';
 
 import { useAnchorRef } from '@/components/globe/anchors';
 import { corridorTip, pick, subscribeAmbientHover } from '@/components/globe/pickState';
@@ -8,6 +8,7 @@ import { DIORAMAS, type DioramaLabel } from '@/components/globe/dioramaData';
 import { CountUp, RoleAvatar } from '@/components/hud/ui';
 import { AMBIENT_BY_ROUTE, FLEET } from '@/data/fleet';
 import { WATCHLIST } from '@/data/portfolio';
+import { LIVE_VIEWS, type LiveView } from '@/data/liveViews';
 import { SITE_TWINS, SITES, type Site } from '@/data/sites';
 import { PORTS, ROLES, ULIP, type PortCongestion, type UlipConnector } from '@/data/shipment';
 import { formatDuration, formatLatLonShort, formatStamp } from '@/lib/format';
@@ -38,6 +39,9 @@ export function GlobeOverlay() {
       <HubTag />
       {DIORAMAS.flatMap((d) => d.labels.map((l, i) => <DioramaTag key={`${d.id}:${i}`} id={`dio:${d.id}:${i}`} label={l} />))}
       {SITE_TWINS && SITES.map((s) => <SiteTag key={s.id} site={s} />)}
+      {LIVE_VIEWS.map((v) => (
+        <LiveTag key={v.id} view={v} />
+      ))}
       <TelemetryPin />
       <CorridorTooltip />
     </div>
@@ -67,6 +71,34 @@ function SiteTag({ site }: { site: Site }) {
           <span className="font-semibold text-ink">{site.name}</span> <span className="text-muted">· {SITE_KIND[site.kind]}</span>
         </span>
         <span className="rounded-full bg-cobalt px-2 py-0.5 text-[11px] font-semibold text-white">Enter</span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A port or road leg you can drop into at street level. Click it, or keep zooming in over
+ * it at the closest approach, and it opens as a live 3D view.
+ */
+function LiveTag({ view }: { view: LiveView }) {
+  const ref = useAnchorRef(`live:${view.id}`);
+  const enter = useShipment((s) => s.enterLive);
+  const Icon = view.kind === 'port' ? Ship : Truck;
+  return (
+    <div ref={ref} className="transition-opacity duration-150">
+      <button
+        onClick={() => enter(view.id)}
+        className="glass pointer-events-auto flex -translate-x-1/2 translate-y-2 items-center gap-2 rounded-full py-1 pr-1 pl-2 whitespace-nowrap transition-colors hover:bg-[var(--hud-raised-hover)]"
+        title={`Open the live view of ${view.name}`}
+      >
+        <Icon size={14} className="text-muted" aria-hidden />
+        <span className="text-[12px] leading-tight">
+          <span className="font-semibold text-ink">{view.name}</span> <span className="text-muted">· {view.kind === 'port' ? 'Terminal' : 'Highway'}</span>
+        </span>
+        <span className="flex items-center gap-1 rounded-full bg-[var(--accent-gold,#e8b54a)] px-2 py-0.5 text-[11px] font-semibold text-[#1a1406]">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#1a1406]" aria-hidden />
+          Live view
+        </span>
       </button>
     </div>
   );

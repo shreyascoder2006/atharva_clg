@@ -262,6 +262,18 @@ export const AMBIENT_ROUTES: readonly AmbientRoute[] = [
   { routeId: 'ambAirBogMia', label: 'Bogotá → Miami', mode: 'air', cargo: 'Colombian flowers into the main US import gateway', codes: 'BOG → MIA' },
   { routeId: 'ambAirBomLos', label: 'Mumbai → Lagos', mode: 'air', cargo: 'Indian generics into West Africa', codes: 'BOM → LOS' },
   { routeId: 'ambRailChongqingDuisburg', label: 'Chongqing → Alashankou → Moscow → Brest → Duisburg', mode: 'rail', cargo: 'China–Europe Railway Express, ending at duisport, the hero shipment’s own hub', codes: 'CNCKG → DEDUI' },
+  { routeId: 'ambChennaiPortKlang', label: 'Chennai → Port Klang', mode: 'sea', cargo: 'Tamil Nadu auto components and textiles into Malaysia under the India–ASEAN FTA', codes: 'INMAA → MYPKG' },
+  { routeId: 'ambCochinDurban', label: 'Kochi → Durban', mode: 'sea', cargo: 'Kerala spices, coir and cashew to southern Africa', codes: 'INCOK → ZADUR' },
+  { routeId: 'ambVizagChittagong', label: 'Visakhapatnam → Chattogram', mode: 'sea', cargo: 'Steel coils and cotton yarn on the Bay of Bengal coastal feeder', codes: 'INVTZ → BDCGP' },
+  { routeId: 'ambSingaporeFremantle', label: 'Singapore → Lombok Strait → Fremantle', mode: 'sea', cargo: 'Transhipped Asian boxes into Western Australia', codes: 'SGSIN → AUFRE' },
+  { routeId: 'ambSantosRotterdam', label: 'Santos → Rotterdam', mode: 'sea', cargo: 'Brazilian coffee, orange juice and reefer meat into Europe', codes: 'BRSSZ → NLRTM' },
+  { routeId: 'ambJnptDurban', label: 'JNPT → Mozambique Channel → Durban', mode: 'sea', cargo: 'Indian tractors, pharma and two-wheelers to South Africa', codes: 'INNSA → ZADUR' },
+  { routeId: 'ambAirDelDxb', label: 'Delhi → Dubai', mode: 'air', cargo: 'Garments, perishables and e-commerce parcels into the Gulf hub', codes: 'DEL → DXB' },
+  { routeId: 'ambAirBlrSin', label: 'Bengaluru → Singapore', mode: 'air', cargo: 'Electronics sub-assemblies and aerospace spares', codes: 'BLR → SIN' },
+  { routeId: 'ambAirMaaLhr', label: 'Chennai → London Heathrow', mode: 'air', cargo: 'Leather goods and fresh produce to the UK', codes: 'MAA → LHR' },
+  { routeId: 'ambAirCcuHkg', label: 'Kolkata → Hong Kong', mode: 'air', cargo: 'Jute products and gems through the Hong Kong hub', codes: 'CCU → HKG' },
+  { routeId: 'ambAirGruMad', label: 'São Paulo → Madrid', mode: 'air', cargo: 'Pharma and machinery parts across the South Atlantic', codes: 'GRU → MAD' },
+  { routeId: 'ambRailJnptDadri', label: 'JNPT → Dadri · Western DFC', mode: 'rail', cargo: 'Double-stack container rakes between India’s busiest port and the Delhi NCR hinterland', codes: 'INNSA → INDER' },
 ];
 
 export const AMBIENT_BY_ROUTE = Object.fromEntries(AMBIENT_ROUTES.map((r) => [r.routeId, r])) as Record<string, AmbientRoute>;

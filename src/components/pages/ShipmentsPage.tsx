@@ -48,7 +48,7 @@ export default function ShipmentsPage() {
       actions={
         <button
           onClick={() => setBooking(true)}
-          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-cobalt px-3.5 text-[12.5px] font-semibold text-white shadow-[0_8px_20px_-10px_rgb(37_99_235/0.8),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98]"
+          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gold px-3.5 text-[12.5px] font-semibold text-gold-ink shadow-[0_8px_20px_-10px_rgb(232_181_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98]"
         >
           <Plus size={15} strokeWidth={2.5} /> New Shipment
         </button>
@@ -93,7 +93,7 @@ export default function ShipmentsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex h-9 items-center gap-2 rounded-xl border border-[rgba(15,23,42,0.08)] bg-white px-2.5 text-muted focus-within:ring-2 focus-within:ring-cobalt/30">
+            <label className="flex h-9 items-center gap-2 rounded-xl border border-hairline bg-paper px-2.5 text-muted focus-within:ring-2 focus-within:ring-cobalt/30">
               <Search size={14} />
               <input
                 value={query}
@@ -173,7 +173,7 @@ function ShipmentTable({ rows }: { rows: PortfolioRow[] }) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[1100px] border-collapse text-left">
         <thead>
-          <tr className="border-y border-[rgba(15,23,42,0.06)] bg-slate-900/[0.02] text-[10px] font-semibold tracking-[0.1em] text-subtle uppercase">
+          <tr className="border-y border-hairline bg-slate-900/[0.02] text-[10px] font-semibold tracking-[0.1em] text-subtle uppercase">
             <th className="w-[40px] py-2.5 pl-4" aria-label="Expand" />
             <th className="py-2.5 pr-3 pl-1 font-semibold">Shipment</th>
             <th className="px-3 font-semibold">Route</th>
@@ -194,7 +194,7 @@ function ShipmentTable({ rows }: { rows: PortfolioRow[] }) {
               <Fragment key={r.id}>
               <tr
                 onClick={() => r.live && select(r.live)}
-                className={`group border-b border-[rgba(15,23,42,0.05)] transition-colors last:border-0 ${r.live ? 'cursor-pointer' : ''} ${isSel ? 'bg-cobalt/[0.06]' : 'hover:bg-slate-900/[0.025]'}`}
+                className={`group border-b border-hairline transition-colors last:border-0 ${r.live ? 'cursor-pointer' : ''} ${isSel ? 'bg-cobalt/[0.06]' : 'hover:bg-slate-900/[0.025]'}`}
                 aria-selected={isSel}
               >
                 <td className="relative py-3 pl-4">
@@ -254,7 +254,7 @@ function ShipmentTable({ rows }: { rows: PortfolioRow[] }) {
               </tr>
               <AnimatePresence initial={false}>
                 {expanded && (
-                  <motion.tr key="steps" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b border-[rgba(15,23,42,0.05)] bg-[#F7F9FC]">
+                  <motion.tr key="steps" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="border-b border-hairline bg-[#F7F9FC]">
                     <td colSpan={10} className="px-5 pt-3 pb-1">
                       <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em] text-subtle uppercase">
                         <ListChecks size={12} /> Milestones · {r.steps.filter((s) => s.status === 'done').length}/{r.steps.length} done
@@ -284,7 +284,7 @@ function CorridorCard({ r }: { r: PortfolioRow }) {
     <motion.article
       layout
       onClick={() => r.live && select(r.live)}
-      className={`group relative flex flex-col rounded-[18px] border bg-white p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_28px_-16px_rgb(15_23_42/0.18)] transition-shadow hover:shadow-[0_1px_2px_rgb(15_23_42/0.04),0_18px_36px_-16px_rgb(15_23_42/0.24)] ${r.live ? 'cursor-pointer' : ''}`}
+      className={`group relative flex flex-col rounded-[18px] border bg-paper p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_12px_28px_-16px_rgb(15_23_42/0.18)] transition-shadow hover:shadow-[0_1px_2px_rgb(15_23_42/0.04),0_18px_36px_-16px_rgb(15_23_42/0.24)] ${r.live ? 'cursor-pointer' : ''}`}
       style={{ borderColor: isSel ? 'rgba(37,99,235,0.45)' : 'rgba(15,23,42,0.08)' }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -300,7 +300,7 @@ function CorridorCard({ r }: { r: PortfolioRow }) {
         {r.cargo} · {r.carrier}
       </div>
 
-      <div className="mt-3 rounded-xl bg-[#F7F9FC] px-2 pt-1 pb-0.5 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.04)]">
+      <div className="mt-3 rounded-xl bg-[#F7F9FC] px-2 pt-1 pb-0.5 shadow-[inset_0_0_0_1px_var(--hud-ring)]">
         <ModeTrack legs={r.legs} labels width={300} />
       </div>
       <div className="mt-1 flex justify-between text-[10.5px] font-medium text-subtle">
@@ -336,7 +336,7 @@ function CorridorCard({ r }: { r: PortfolioRow }) {
         )}
       </AnimatePresence>
 
-      <div className="mt-2 flex items-center justify-between gap-2 border-t border-[rgba(15,23,42,0.06)] pt-3">
+      <div className="mt-2 flex items-center justify-between gap-2 border-t border-hairline pt-3">
         <Baton r={r} />
         <TrackButton id={r.id} />
       </div>
@@ -383,7 +383,7 @@ function Baton({ r }: { r: PortfolioRow }) {
     <div className="flex min-w-0 items-center gap-2" title={`${ROLES[r.baton.role].label} holds the baton: ${r.baton.task}`}>
       <span
         className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[10.5px] font-semibold"
-        style={{ color: hex, background: `color-mix(in oklab, ${hex} 12%, white)`, boxShadow: `0 0 0 2px white, 0 0 0 3.5px color-mix(in oklab, ${hex} 55%, transparent)` }}
+        style={{ color: hex, background: `color-mix(in oklab, ${hex} 12%, var(--color-paper))`, boxShadow: `0 0 0 2px white, 0 0 0 3.5px color-mix(in oklab, ${hex} 55%, transparent)` }}
       >
         {r.baton.initials}
       </span>

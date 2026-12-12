@@ -4,6 +4,8 @@
  * WebGL materials cannot read CSS custom properties, so these values are duplicated.
  * If a token changes there, change it here too.
  */
+import { DARK_STAGE } from './stage';
+
 export const PALETTE = {
   studio: '#F4F7FB',
   studio2: '#E6EEF8',
@@ -29,16 +31,28 @@ export const PALETTE = {
 
 export type Tone = 'cobalt' | 'emerald' | 'amber' | 'crimson' | 'violet' | 'sky' | 'indigo' | 'slate';
 
-export const TONE_HEX: Record<Tone, string> = {
-  cobalt: PALETTE.cobalt,
-  emerald: PALETTE.emerald,
-  amber: PALETTE.amber,
-  crimson: PALETTE.crimson,
-  violet: PALETTE.violet,
-  sky: PALETTE.sky,
-  indigo: PALETTE.indigo,
-  slate: PALETTE.muted,
-};
+/** Status hues for DOM surfaces. On the dark stage they step lighter so text stays readable on navy. */
+export const TONE_HEX: Record<Tone, string> = DARK_STAGE
+  ? {
+      cobalt: '#60A5FA',
+      emerald: '#34D399',
+      amber: '#FBBF24',
+      crimson: '#F87171',
+      violet: '#A78BFA',
+      sky: '#38BDF8',
+      indigo: '#818CF8',
+      slate: '#94A3B8',
+    }
+  : {
+      cobalt: PALETTE.cobalt,
+      emerald: PALETTE.emerald,
+      amber: PALETTE.amber,
+      crimson: PALETTE.crimson,
+      violet: PALETTE.violet,
+      sky: PALETTE.sky,
+      indigo: PALETTE.indigo,
+      slate: PALETTE.muted,
+    };
 
 /** Transport modes are told apart by hue; status is layered on top of them. */
 export const MODE_HEX = {

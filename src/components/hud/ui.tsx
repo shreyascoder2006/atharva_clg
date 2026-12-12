@@ -19,8 +19,8 @@ export function RoleAvatar({ role, size = 24, ring = false, shipment }: { role: 
         height: size,
         fontSize: size * 0.38,
         color: hex,
-        background: `color-mix(in oklab, ${hex} 12%, white)`,
-        boxShadow: ring ? `0 0 0 2px white, 0 0 0 3.5px ${hex}` : `inset 0 0 0 1px color-mix(in oklab, ${hex} 22%, transparent)`,
+        background: `color-mix(in oklab, ${hex} 12%, var(--color-paper))`,
+        boxShadow: ring ? `0 0 0 2px var(--badge-ring), 0 0 0 3.5px ${hex}` : `inset 0 0 0 1px color-mix(in oklab, ${hex} 22%, transparent)`,
       }}
       aria-label={meta.label}
     >
@@ -82,13 +82,13 @@ export const Button = forwardRef<
         'inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition-all duration-200 disabled:opacity-45 disabled:shadow-none',
         size === 'sm' ? 'h-7 px-2.5 text-[11px]' : 'h-9 px-3.5 text-[12px]',
         tone === 'primary' &&
-          'bg-cobalt text-white shadow-[0_6px_18px_-6px_rgb(37_99_235/0.7),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-110 active:scale-[0.98] disabled:hover:brightness-100',
+          'bg-gold text-gold-ink shadow-[0_6px_18px_-6px_rgb(232_181_74/0.6),inset_0_1px_0_rgb(255_255_255/0.35)] hover:brightness-110 active:scale-[0.98] disabled:hover:brightness-100',
         tone === 'success' &&
           'bg-emerald text-white shadow-[0_6px_18px_-6px_rgb(5_150_105/0.7),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-110 active:scale-[0.98]',
         tone === 'danger' &&
           'bg-crimson text-white shadow-[0_6px_18px_-6px_rgb(220_38_38/0.65),inset_0_1px_0_rgb(255_255_255/0.25)] hover:brightness-110 active:scale-[0.98]',
         tone === 'secondary' &&
-          'border border-hairline bg-white/80 text-ink shadow-[0_1px_2px_rgb(15_23_42/0.05)] hover:bg-white active:scale-[0.98]',
+          'border border-hairline bg-paper/80 text-ink shadow-[0_1px_2px_rgb(15_23_42/0.05)] hover:bg-paper active:scale-[0.98]',
         tone === 'ghost' && 'text-muted hover:bg-slate-900/[0.05] hover:text-ink',
         className,
       )}
@@ -136,7 +136,7 @@ export function Sparkline({
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="num rounded border border-hairline bg-white px-1 text-[9px] font-medium text-muted shadow-[0_1px_0_rgb(15_23_42/0.08)]">
+    <kbd className="num rounded border border-hairline bg-paper px-1 text-[9px] font-medium text-muted shadow-[0_1px_0_rgb(15_23_42/0.08)]">
       {children}
     </kbd>
   );

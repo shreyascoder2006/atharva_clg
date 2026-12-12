@@ -1,12 +1,13 @@
 import { useId, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { motion } from 'motion/react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import { RoleSwitcher } from '@/components/hud/TopBar';
+import { SearchField } from '@/components/shell/CommandPalette';
 import { Dot, Kbd, Sparkline } from '@/components/hud/ui';
 import { FLEET } from '@/data/fleet';
-import { ROLES, SHIPMENT_IDS, type Role, type ShipmentId } from '@/data/shipment';
+import { DISRUPTIONS, ROLES, SHIPMENT_IDS, type Role, type ShipmentId } from '@/data/shipment';
 import { formatTime } from '@/lib/format';
 import { TONE_HEX, type Tone } from '@/lib/palette';
 import { VIEW_BY_ID, VIEWS, type ViewId } from '@/lib/routes';
@@ -20,6 +21,7 @@ export function DashPage({
   actions,
   children,
   fill,
+  today,
 }: {
   view: ViewId;
   subtitle: ReactNode;
@@ -27,32 +29,75 @@ export function DashPage({
   children: ReactNode;
   /** Fill the viewport instead of scrolling (the comms hub). */
   fill?: boolean;
+  /** The page's TODAY AT line; defaults to the platform's headline state. */
+  today?: ReactNode;
 }) {
   const meta = VIEW_BY_ID[view];
   const index = VIEWS.findIndex((v) => v.id === view);
+  const headline = useTodayLine();
   return (
     <div className={clsx('scroll-quiet absolute inset-0', fill ? 'flex flex-col overflow-hidden' : 'overflow-y-auto')}>
       <div className={clsx('mx-auto w-full max-w-[1480px] px-6 pt-5 max-md:px-4', fill ? 'flex min-h-0 flex-1 flex-col pb-5' : 'pb-10')}>
-        <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div className="min-w-0">
-            <h1 className="flex items-center gap-2.5 text-[24px] leading-tight font-semibold tracking-[-0.02em] text-ink max-md:text-[20px]">
+            <div className="eyebrow flex items-center gap-1.5 text-subtle">
+              <span>{meta.group}</span>
+              <ChevronRight size={11} aria-hidden className="opacity-60" />
+              <span className="text-gold">{meta.label}</span>
+              <span className="ml-2 rounded-full px-2 py-0.5 tracking-[0.12em] text-[9px] shadow-[inset_0_0_0_1px_var(--hud-ring)] max-sm:hidden">Synthetic demo data</span>
+            </div>
+            <h1 className="mt-1.5 flex items-center gap-2.5 text-[26px] leading-tight font-semibold tracking-[-0.02em] text-ink max-md:text-[20px]">
               {meta.title}
               <span className="translate-y-px max-md:hidden" title={`Alt+${index + 1} opens ${meta.label} from anywhere`}>
                 <Kbd>Alt {index + 1}</Kbd>
               </span>
             </h1>
-            <p className="mt-1.5 max-w-[620px] text-[12.5px] text-muted">{subtitle}</p>
+            <p className="mt-1.5 max-w-[640px] text-[12.5px] text-muted">{subtitle}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <SearchField className="max-lg:hidden" />
             {actions}
             <LiveClock />
             <RoleSwitcher compact />
           </div>
         </header>
+        <div className="glass mb-5 grid grid-cols-[1.1fr_1fr_1fr] gap-x-6 gap-y-2 rounded-2xl px-4 py-3 max-lg:grid-cols-1">
+          <InfoCell label="Use">{meta.use}</InfoCell>
+          <InfoCell label="Solves">{meta.solves}</InfoCell>
+          <InfoCell label={`Today at ${formatTime(headline.nowH, 'Asia/Kolkata')} IST`} dot={headline.tone}>
+            {today ?? headline.text}
+          </InfoCell>
+        </div>
         {children}
       </div>
     </div>
   );
+}
+
+function InfoCell({ label, children, dot }: { label: string; children: ReactNode; dot?: Tone }) {
+  return (
+    <div className="min-w-0">
+      <div className="eyebrow flex items-center gap-1.5 text-[9.5px] text-subtle">
+        {dot && <Dot tone={dot} pulse={dot === 'crimson'} size={6} />}
+        {label}
+      </div>
+      <div className="mt-0.5 truncate text-[12.5px] text-ink-2" title={typeof children === 'string' ? children : undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** One line on the state of the platform right now, for the TODAY AT cell. */
+function useTodayLine(): { text: string; tone: Tone; nowH: number } {
+  const nowH = useShipment((s) => s.nowH);
+  const disruption = useShipment((s) => s.disruption);
+  const hold = useShipment((s) => s.hold0494 === 'active');
+  const docsVerified = useShipment((s) => s.docsVerified);
+  if (disruption) return { text: `${DISRUPTIONS[disruption.kind].title} · ${DISRUPTIONS[disruption.kind].where} · recovery options on the Control Tower`, tone: 'crimson', nowH };
+  if (!docsVerified) return { text: 'SHP-2611-0482 has a gross-weight mismatch to clear before gate-in', tone: 'amber', nowH };
+  if (hold) return { text: 'SHP-2611-0494 held for RMS examination at Mundra', tone: 'amber', nowH };
+  return { text: 'Every live corridor on plan', tone: 'emerald', nowH };
 }
 
 function LiveClock() {
@@ -129,11 +174,14 @@ export function StatCard({
   const hex = TONE_HEX[tone];
   return (
     <Card className="relative overflow-hidden">
-      <div className="flex items-center gap-2 text-[11.5px] font-medium text-muted">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ color: hex, background: `color-mix(in oklab, ${hex} 10%, white)` }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="eyebrow flex min-w-0 items-center gap-1.5 text-subtle">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: hex, boxShadow: `0 0 8px ${hex}` }} aria-hidden />
+          <span className="truncate">{label}</span>
+        </span>
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ color: hex, background: `color-mix(in oklab, ${hex} 12%, transparent)` }}>
           {icon}
         </span>
-        <span className="truncate">{label}</span>
       </div>
       <div className="mt-3 flex items-end justify-between gap-3">
         <div className="num text-[26px] leading-none font-semibold tracking-[-0.03em] text-ink">{value}</div>
@@ -223,7 +271,7 @@ export function Bar({ value, tone = 'cobalt', height = 6, highlight }: { value: 
     <div className="w-full overflow-hidden rounded-full bg-slate-900/[0.06]" style={{ height }}>
       <motion.div
         className="h-full rounded-full"
-        style={{ background: highlight ? hex : `color-mix(in oklab, ${hex} 55%, white)` }}
+        style={{ background: highlight ? hex : `color-mix(in oklab, ${hex} 55%, var(--color-paper))` }}
         initial={{ width: 0 }}
         animate={{ width: `${Math.max(2, Math.min(100, value * 100))}%` }}
         transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
@@ -259,12 +307,12 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className="relative flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-[12px] font-semibold whitespace-nowrap transition-colors"
-            style={{ color: active ? '#0F172A' : '#475569' }}
+            style={{ color: active ? 'var(--color-ink)' : 'var(--color-muted)' }}
           >
             {active && (
               <motion.span
                 layoutId={`seg-${id}`}
-                className="absolute inset-0 rounded-[10px] bg-white shadow-[0_1px_2px_rgb(15_23_42/0.08),inset_0_0_0_1px_rgb(15_23_42/0.06)]"
+                className="absolute inset-0 rounded-[10px] bg-paper shadow-[0_1px_2px_rgb(15_23_42/0.08),inset_0_0_0_1px_var(--hud-ring)]"
                 transition={{ type: 'spring', stiffness: 460, damping: 36 }}
               />
             )}
@@ -311,7 +359,7 @@ export function RoleBadge({ role, className }: { role: Role; className?: string 
   return (
     <span
       className={clsx('num inline-flex h-[18px] items-center rounded-md px-1.5 text-[9.5px] font-bold tracking-wide', className)}
-      style={{ color: hex, background: `color-mix(in oklab, ${hex} 11%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 22%, transparent)` }}
+      style={{ color: hex, background: `color-mix(in oklab, ${hex} 11%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 22%, transparent)` }}
       title={meta.label}
     >
       {meta.short}
@@ -324,7 +372,7 @@ export function Pill({ tone, children, pulse }: { tone: Tone; children: ReactNod
   return (
     <span
       className="inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold whitespace-nowrap"
-      style={{ color: hex, background: `color-mix(in oklab, ${hex} 9%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 20%, transparent)` }}
+      style={{ color: hex, background: `color-mix(in oklab, ${hex} 9%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 20%, transparent)` }}
     >
       <Dot tone={tone} size={6} pulse={pulse} />
       {children}

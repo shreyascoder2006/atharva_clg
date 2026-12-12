@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { setConsoleFunction } from 'three';
 
 import App from './App';
+import { STAGE } from './lib/stage';
 import './index.css';
 
 /*
@@ -16,6 +17,9 @@ setConsoleFunction((type: string, message: string, ...params: unknown[]) => {
   const fn = (console as unknown as Record<string, (...a: unknown[]) => void>)[type] ?? console.log;
   fn(message, ...params);
 });
+
+// One stage for the whole platform: the dashboards wear the same dark navy as the Control Tower.
+document.documentElement.dataset.stage = STAGE;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

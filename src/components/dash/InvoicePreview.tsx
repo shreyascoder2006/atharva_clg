@@ -73,7 +73,7 @@ function Sheet({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
         transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         className="glass-strong relative flex max-h-[calc(100vh-32px)] w-[680px] max-w-full flex-col overflow-hidden rounded-[24px]"
       >
-        <div className="flex items-center gap-3 border-b border-[rgba(15,23,42,0.06)] px-5 py-3.5">
+        <div className="flex items-center gap-3 border-b border-hairline px-5 py-3.5">
           <Receipt size={17} className="text-cobalt" />
           <div className="flex-1 leading-tight">
             <div className="text-[14px] font-semibold text-ink">Invoice preview</div>
@@ -92,7 +92,7 @@ function Sheet({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
               animate={{ scale: 1, opacity: 1, rotate: -10 }}
               transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.15 }}
               className="absolute top-6 right-6 rounded-xl border-2 px-3 py-1 text-[13px] font-bold tracking-[0.14em] uppercase"
-              style={{ color: TONE_HEX[tone], borderColor: TONE_HEX[tone], background: `color-mix(in oklab, ${TONE_HEX[tone]} 7%, white)` }}
+              style={{ color: TONE_HEX[tone], borderColor: TONE_HEX[tone], background: `color-mix(in oklab, ${TONE_HEX[tone]} 7%, var(--color-paper))` }}
             >
               {row.status}
             </motion.div>
@@ -107,7 +107,7 @@ function Sheet({ row, onClose }: { row: LedgerRow; onClose: () => void }) {
 
             <table className="mt-5 w-full border-collapse text-[11.5px]">
               <thead>
-                <tr className="border-y border-[rgba(15,23,42,0.08)] text-left text-[9.5px] font-semibold tracking-[0.1em] text-subtle uppercase">
+                <tr className="border-y border-hairline text-left text-[9.5px] font-semibold tracking-[0.1em] text-subtle uppercase">
                   <th className="py-2 font-semibold">Description</th>
                   <th className="py-2 text-right font-semibold">Amount</th>
                 </tr>

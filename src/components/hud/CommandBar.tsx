@@ -15,6 +15,7 @@ import {
   Sun,
   TrainFront,
   Truck,
+  Video,
   Zap,
 } from 'lucide-react';
 import clsx from 'clsx';
@@ -310,6 +311,7 @@ function OverflowMenu({ phone }: { phone: boolean }) {
   const setXray = useShipment((s) => s.setXray);
   const startDive = useShipment((s) => s.startDive);
   const setPhone = useShipment((s) => s.setPhone);
+  const enterLive = useShipment((s) => s.enterLive);
   const reset = useShipment((s) => s.reset);
   const setFocusMode = useShipment((s) => s.setFocusMode);
   const realSun = useShipment((s) => s.realSun);
@@ -370,6 +372,24 @@ function OverflowMenu({ phone }: { phone: boolean }) {
             onSelect={() => {
               close();
               startDive();
+            }}
+          />
+          <MenuItem
+            icon={<Video size={14} />}
+            label="Live view · JNPT terminal"
+            hint="Street level: the vessel, cranes and yard working your box"
+            onSelect={() => {
+              close();
+              enterLive('jnpt');
+            }}
+          />
+          <MenuItem
+            icon={<Video size={14} />}
+            label="Live view · Expressway"
+            hint="Your truck on the Mumbai–Pune Expressway, with driver reports"
+            onSelect={() => {
+              close();
+              enterLive('expressway');
             }}
           />
           <MenuItem

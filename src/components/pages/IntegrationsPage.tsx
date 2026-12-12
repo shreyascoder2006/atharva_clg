@@ -73,7 +73,7 @@ export default function IntegrationsPage() {
 function SectionHead({ icon, title, className = '' }: { icon: React.ReactNode; title: string; className?: string }) {
   return (
     <div className={`mb-3 flex items-center gap-2.5 ${className}`}>
-      <span className="grid h-7 w-7 place-items-center rounded-lg bg-white text-cobalt shadow-[inset_0_0_0_1px_rgb(15_23_42/0.08)]">{icon}</span>
+      <span className="grid h-7 w-7 place-items-center rounded-lg bg-paper text-cobalt shadow-[inset_0_0_0_1px_var(--hud-ring)]">{icon}</span>
       <h2 className="text-[15px] leading-tight font-semibold tracking-tight text-ink">{title}</h2>
     </div>
   );
@@ -97,7 +97,7 @@ function LegEmissions() {
           return (
             <li key={`${l.id}-${i}`} className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)_80px] items-center gap-3 max-sm:grid-cols-1 max-sm:gap-1">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ color: intensityHex(l.mode), background: `color-mix(in oklab, ${intensityHex(l.mode)} 10%, white)` }}>
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ color: intensityHex(l.mode), background: `color-mix(in oklab, ${intensityHex(l.mode)} 10%, var(--color-paper))` }}>
                   <Icon size={14} />
                 </span>
                 <div className="min-w-0 leading-tight">
@@ -110,7 +110,7 @@ function LegEmissions() {
               <div className="h-3 overflow-hidden rounded-full bg-slate-900/[0.05]">
                 <motion.div
                   className="h-full rounded-full"
-                  style={{ background: `linear-gradient(90deg, color-mix(in oklab, ${intensityHex(l.mode)} 55%, white), ${intensityHex(l.mode)})` }}
+                  style={{ background: `linear-gradient(90deg, color-mix(in oklab, ${intensityHex(l.mode)} 55%, var(--color-paper)), ${intensityHex(l.mode)})` }}
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.max(1.5, (l.co2Kg / max) * 100)}%` }}
                   transition={{ duration: 0.8, delay: i * 0.06, ease: [0.16, 1, 0.3, 1] }}
@@ -121,7 +121,7 @@ function LegEmissions() {
           );
         })}
       </ul>
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-[rgba(15,23,42,0.06)] pt-3">
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-hairline pt-3">
         {byMode.map(({ m, kg }) => (
           <span key={m} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900/[0.03] px-2 py-1 text-[11px]">
             <span className="h-2 w-2 rounded-full" style={{ background: intensityHex(m) }} />
@@ -228,7 +228,7 @@ function ModeShiftSimulator({ shifts, onChange }: { shifts: Shifts; onChange: (s
         </div>
         <div className="rounded-2xl p-3" style={{ background: saved > 1 ? 'rgba(5,150,105,0.07)' : 'rgba(15,23,42,0.03)' }}>
           <div className="text-[10px] font-semibold tracking-[0.1em] text-subtle uppercase">Simulated</div>
-          <div className="num mt-1 text-[20px] font-semibold" style={{ color: saved > 1 ? TONE_HEX.emerald : '#0F172A' }}>
+          <div className="num mt-1 text-[20px] font-semibold" style={{ color: saved > 1 ? TONE_HEX.emerald : 'var(--color-ink)' }}>
             <CountUp value={sim} format={(n) => formatKg(n)} duration={0.6} />
           </div>
         </div>
@@ -250,7 +250,7 @@ function ModeShiftSimulator({ shifts, onChange }: { shifts: Shifts; onChange: (s
           const To = SHIFT[leg.mode].icon;
           return (
             <li key={`${leg.id}-${i}`} className="flex items-center gap-3 py-2.5">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ color: intensityHex(leg.mode), background: `color-mix(in oklab, ${intensityHex(leg.mode)} 10%, white)` }}>
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg" style={{ color: intensityHex(leg.mode), background: `color-mix(in oklab, ${intensityHex(leg.mode)} 10%, var(--color-paper))` }}>
                 <Icon size={15} />
               </span>
               <div className="min-w-0 flex-1 leading-tight">
@@ -337,7 +337,7 @@ function CbamCard({ shifts }: { shifts: Record<number, boolean> }) {
   return (
     <Card eyebrow="EU CBAM Green Certificate" title="Embedded emissions + green corridor · SHP-2611-0482">
       <button onClick={() => setOpen(true)} className="group block w-full text-left" aria-label="Preview EU CBAM certificate">
-        <div className="relative overflow-hidden rounded-xl bg-white p-3.5 shadow-[0_1px_2px_rgb(15_23_42/0.06),0_10px_24px_-14px_rgb(15_23_42/0.25),inset_0_0_0_1px_rgb(15_23_42/0.06)] transition-transform group-hover:-translate-y-0.5">
+        <div className="relative overflow-hidden rounded-xl bg-paper p-3.5 shadow-[0_1px_2px_rgb(15_23_42/0.06),0_10px_24px_-14px_rgb(15_23_42/0.25),inset_0_0_0_1px_var(--hud-ring)] transition-transform group-hover:-translate-y-0.5">
           <div className="h-1 rounded-full bg-gradient-to-r from-[#003399] to-cobalt" />
           <div className="mt-2.5 flex items-center justify-between">
             <span className="text-[10px] font-bold tracking-[0.16em] text-[#003399] uppercase">CBAM · Q4 2026</span>
@@ -415,7 +415,7 @@ function CbamModal({ shifts, onClose }: { shifts: Record<number, boolean>; onClo
         transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
         className="glass-strong relative flex max-h-[calc(100vh-32px)] w-[720px] max-w-full flex-col overflow-hidden rounded-[24px]"
       >
-        <div className="flex items-center gap-3 border-b border-[rgba(15,23,42,0.06)] px-5 py-3.5">
+        <div className="flex items-center gap-3 border-b border-hairline px-5 py-3.5">
           <FileBadge2 size={18} className="text-[#003399]" />
           <div className="flex-1 leading-tight">
             <div className="text-[14px] font-semibold text-ink">EU CBAM Green Certificate preview</div>
@@ -479,9 +479,9 @@ function CbamModal({ shifts, onClose }: { shifts: Record<number, boolean>; onClo
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-[rgba(15,23,42,0.06)] bg-white/70 px-5 py-3">
+        <div className="flex items-center justify-between gap-3 border-t border-hairline bg-paper/70 px-5 py-3">
           <span className="text-[11px] text-muted">{saved ? `Saved ${st.statement}.json` : 'Exports the statement as signed JSON for the declarant’s CBAM registry upload.'}</span>
-          <button onClick={download} disabled={!digest} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-3.5 text-[12px] font-semibold text-white shadow-[0_8px_18px_-8px_rgb(37_99_235/0.8)] disabled:opacity-50">
+          <button onClick={download} disabled={!digest} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gold px-3.5 text-[12px] font-semibold text-gold-ink shadow-[0_8px_18px_-8px_rgb(232_181_74/0.55)] disabled:opacity-50">
             {saved ? <BadgeCheck size={14} /> : <Download size={14} />} {saved ? 'Downloaded' : 'Download .json'}
           </button>
         </div>
@@ -609,7 +609,7 @@ function Topology() {
               <motion.div
                 animate={{ scale: fresh ? [1, 1.06, 1] : 1, boxShadow: fresh ? '0 0 0 3px rgba(5,150,105,0.25), 0 10px 24px -14px rgba(15,23,42,0.35)' : '0 1px 2px rgba(15,23,42,0.06), 0 10px 24px -14px rgba(15,23,42,0.35)' }}
                 transition={{ duration: 0.5 }}
-                className="flex items-center gap-2 rounded-xl border border-[rgba(15,23,42,0.08)] bg-white px-2.5 py-1.5"
+                className="flex items-center gap-2 rounded-xl border border-hairline bg-paper px-2.5 py-1.5"
               >
                 <span className="grid h-6 w-6 place-items-center rounded-lg bg-sky/10 text-sky">
                   <Radio size={12} />
@@ -620,7 +620,7 @@ function Topology() {
                 </div>
                 <span
                   className="num ml-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold"
-                  style={{ color: lat < 80 ? TONE_HEX.emerald : TONE_HEX.amber, background: `color-mix(in oklab, ${lat < 80 ? TONE_HEX.emerald : TONE_HEX.amber} 10%, white)` }}
+                  style={{ color: lat < 80 ? TONE_HEX.emerald : TONE_HEX.amber, background: `color-mix(in oklab, ${lat < 80 ? TONE_HEX.emerald : TONE_HEX.amber} 10%, var(--color-paper))` }}
                 >
                   {lat}ms
                 </span>
@@ -732,7 +732,7 @@ function EventStream() {
           })}
         </AnimatePresence>
       </div>
-      <div className="flex items-center gap-1.5 border-t border-[rgba(15,23,42,0.06)] px-5 py-2.5 text-[10.5px] text-subtle">
+      <div className="flex items-center gap-1.5 border-t border-hairline px-5 py-2.5 text-[10.5px] text-subtle">
         <Activity size={12} /> Signed with HMAC-SHA256 · retried with exponential backoff · {paused ? 'paused' : 'live'}
       </div>
     </Card>
@@ -784,7 +784,7 @@ function ConnectorHealth() {
           const recent = log.filter((e) => e.connector === c.id).slice(0, 6);
           const lats = recent.map(latencyOf);
           return (
-            <div key={c.id} className="rounded-2xl bg-white p-3.5 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.07)]">
+            <div key={c.id} className="rounded-2xl bg-paper p-3.5 shadow-[inset_0_0_0_1px_var(--hud-ring)]">
               <div className="flex items-center justify-between">
                 <div className="leading-tight">
                   <div className="text-[12.5px] font-semibold text-ink">{c.id === 'portgate' ? 'JNPT Port Gate' : c.name}</div>

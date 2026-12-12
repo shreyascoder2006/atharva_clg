@@ -173,7 +173,7 @@ function CoPilotCard({ disruption }: { disruption: ActiveDisruption }) {
         <button
           onClick={run}
           disabled={running !== null}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-cobalt text-[13px] font-semibold text-white shadow-[0_10px_24px_-10px_rgb(37_99_235/0.9),inset_0_1px_0_rgb(255_255_255/0.2)] transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-80"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gold text-[13px] font-semibold text-gold-ink shadow-[0_10px_24px_-10px_rgb(232_181_74/0.5),inset_0_1px_0_rgb(255_255_255/0.2)] transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-80"
         >
           {running === null ? (
             <>

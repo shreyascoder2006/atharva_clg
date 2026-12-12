@@ -25,13 +25,30 @@ const NEW_LANES: { id: RouteId; from: PlaceId; to: PlaceId; km: number }[] = [
   { id: 'ambRailChongqingDuisburg', from: 'chongqing', to: 'duisburg', km: 8835 },
 ];
 
+/** The twelve corridors added with the live views: endpoints only (no brief lengths). */
+const MORE_LANES: { id: RouteId; from: PlaceId; to: PlaceId }[] = [
+  { id: 'ambChennaiPortKlang', from: 'chennai', to: 'portKlang' },
+  { id: 'ambCochinDurban', from: 'cochin', to: 'durban' },
+  { id: 'ambVizagChittagong', from: 'vizag', to: 'chittagong' },
+  { id: 'ambSingaporeFremantle', from: 'singapore', to: 'fremantle' },
+  { id: 'ambSantosRotterdam', from: 'santos', to: 'rotterdam' },
+  { id: 'ambJnptDurban', from: 'jnpt', to: 'durban' },
+  { id: 'ambAirDelDxb', from: 'del', to: 'dxb' },
+  { id: 'ambAirBlrSin', from: 'blr', to: 'sin' },
+  { id: 'ambAirMaaLhr', from: 'maa', to: 'lhr' },
+  { id: 'ambAirCcuHkg', from: 'ccu', to: 'hkg' },
+  { id: 'ambAirGruMad', from: 'gru', to: 'mad' },
+  { id: 'ambRailJnptDadri', from: 'jnpt', to: 'dadri' },
+];
+const ALL_LANES = [...NEW_LANES, ...MORE_LANES];
+
 const def = (id: RouteId) => (ROUTES as Record<string, RouteDef>)[id];
 
 describe('ambient corridors', () => {
   it('reference real, unique routes, each with a mode, a story and codes', () => {
     const ids = AMBIENT_ROUTES.map((r) => r.routeId);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toHaveLength(14);
+    expect(ids).toHaveLength(26);
     for (const r of AMBIENT_ROUTES) {
       expect(def(r.routeId), r.routeId).toBeDefined();
       expect(['sea', 'air', 'rail']).toContain(r.mode);
@@ -42,7 +59,7 @@ describe('ambient corridors', () => {
   });
 
   it('start and end exactly at their places', () => {
-    for (const lane of NEW_LANES) {
+    for (const lane of ALL_LANES) {
       const w = def(lane.id).waypoints;
       expect(w[0], lane.id).toEqual(PLACES[lane.from].at);
       expect(w[w.length - 1], lane.id).toEqual(PLACES[lane.to].at);
@@ -50,7 +67,7 @@ describe('ambient corridors', () => {
   });
 
   it('have touchdowns that start at 0, end at the last waypoint and strictly increase', () => {
-    for (const lane of NEW_LANES) {
+    for (const lane of ALL_LANES) {
       const d = def(lane.id);
       if (!d.touchdowns) continue;
       const t = d.touchdowns;
@@ -71,8 +88,16 @@ describe('ambient corridors', () => {
     }
   });
 
-  it('keep the long rail line to a sensible number of samples', () => {
+  it('keep the long rail lines to a sensible number of samples', () => {
     expect(getRoute('ambRailChongqingDuisburg').points.length).toBeLessThan(600);
+    expect(getRoute('ambRailJnptDadri').points.length).toBeLessThan(300);
+  });
+
+  it('fly the new air lanes on great circles', () => {
+    for (const lane of MORE_LANES.filter((l) => def(l.id).mode === 'air')) {
+      const gc = haversineKm(PLACES[lane.from].at, PLACES[lane.to].at);
+      expect(Math.abs(getRoute(lane.id).rawKm / gc - 1), lane.id).toBeLessThan(0.005);
+    }
   });
 
   it('carry the three new watch-list shipments', () => {
@@ -103,7 +128,7 @@ describe('sea lanes stay at sea', () => {
       return geoContains(f, [lon, lat]);
     });
 
-  const SEA = NEW_LANES.filter((l) => def(l.id).mode === 'sea');
+  const SEA = ALL_LANES.filter((l) => def(l.id).mode === 'sea');
   /** Balboa → Panama Canal → Colón harbour: the canal itself crosses land by design. */
   const CANAL: Partial<Record<RouteId, [number, number]>> = { ambSanAntonioPhiladelphia: [9, 13] };
 

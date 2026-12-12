@@ -97,7 +97,7 @@ export default function FinancialsPage() {
       <div className="grid grid-cols-4 gap-4 max-xl:grid-cols-2 max-sm:grid-cols-1">
         <Card className="relative overflow-hidden">
           <div className="flex items-center gap-2 text-[11.5px] font-medium text-muted">
-            <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ color: TONE_HEX.crimson, background: `color-mix(in oklab, ${TONE_HEX.crimson} 10%, white)` }}>
+            <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ color: TONE_HEX.crimson, background: `color-mix(in oklab, ${TONE_HEX.crimson} 10%, var(--color-paper))` }}>
               <Scale size={15} />
             </span>
             Demurrage Exposure
@@ -126,7 +126,7 @@ export default function FinancialsPage() {
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: TONE_HEX[e.tone] }} />
                   {e.label}
                 </span>
-                <span className="num font-semibold" style={{ color: e.live ? TONE_HEX.crimson : '#0F172A' }}>
+                <span className="num font-semibold" style={{ color: e.live ? TONE_HEX.crimson : 'var(--color-ink)' }}>
                   {formatUsd(e.usd)}
                 </span>
               </li>
@@ -142,7 +142,7 @@ export default function FinancialsPage() {
         />
         <Card>
           <div className="flex items-center gap-2 text-[11.5px] font-medium text-muted">
-            <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ color: TONE_HEX.emerald, background: `color-mix(in oklab, ${TONE_HEX.emerald} 10%, white)` }}>
+            <span className="grid h-7 w-7 place-items-center rounded-lg" style={{ color: TONE_HEX.emerald, background: `color-mix(in oklab, ${TONE_HEX.emerald} 10%, var(--color-paper))` }}>
               <Lock size={14} />
             </span>
             Escrow Locked vs. Released
@@ -238,7 +238,7 @@ function EscrowPipeline() {
               {i < lines.length - 1 && <Flow active={st === 'released' || st === 'verified'} />}
               <motion.div
                 layout
-                className="relative h-full rounded-2xl bg-white p-3.5"
+                className="relative h-full rounded-2xl bg-paper p-3.5"
                 animate={{
                   boxShadow:
                     st === 'released'
@@ -253,7 +253,7 @@ function EscrowPipeline() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
-                    <span className="grid h-8 w-8 place-items-center rounded-xl" style={{ color: hex, background: `color-mix(in oklab, ${hex} 10%, white)` }}>
+                    <span className="grid h-8 w-8 place-items-center rounded-xl" style={{ color: hex, background: `color-mix(in oklab, ${hex} 10%, var(--color-paper))` }}>
                       {stage.icon}
                     </span>
                     <span className="num text-[10px] font-semibold text-subtle">STEP {i + 1}</span>
@@ -275,7 +275,7 @@ function EscrowPipeline() {
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.25 }}
                       className="inline-flex h-[22px] items-center gap-1 rounded-full px-2 text-[10.5px] font-semibold"
-                      style={{ color: hex, background: `color-mix(in oklab, ${hex} 10%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 24%, transparent)` }}
+                      style={{ color: hex, background: `color-mix(in oklab, ${hex} 10%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 24%, transparent)` }}
                     >
                       {meta.icon}
                       {meta.label}
@@ -358,7 +358,7 @@ function ProofButton({ id, line }: { id: ShipmentId; line: EscrowLine }) {
   return (
     <button
       onClick={() => prove(line.trigger)}
-      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-cobalt text-[11.5px] font-semibold text-white shadow-[0_6px_14px_-8px_rgb(37_99_235/0.9),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98]"
+      className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-gold text-[11.5px] font-semibold text-gold-ink shadow-[0_6px_14px_-8px_rgb(232_181_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98]"
     >
       <Zap size={12} /> Simulate milestone proof
     </button>
@@ -555,7 +555,7 @@ function Ledger() {
       title={`${shown.length} invoices · ${formatUsd(total)} gross volume`}
       action={
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <label className="flex h-8 items-center rounded-lg border border-[rgba(15,23,42,0.08)] bg-white px-2">
+          <label className="flex h-8 items-center rounded-lg border border-hairline bg-paper px-2">
             <span className="sr-only">Shipment</span>
             <select value={ship} onChange={(e) => setShip(e.target.value)} className="num bg-transparent text-[11.5px] font-semibold text-ink outline-none">
               <option value="all">All shipments</option>
@@ -583,8 +583,8 @@ function Ledger() {
       </div>
       <div className="scroll-quiet max-h-[420px] overflow-auto">
         <table className="w-full min-w-[820px] border-collapse text-left">
-          <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur">
-            <tr className="border-y border-[rgba(15,23,42,0.06)] text-[10px] font-semibold tracking-[0.1em] text-subtle uppercase">
+          <thead className="sticky top-0 z-10 bg-paper/95 backdrop-blur">
+            <tr className="border-y border-hairline text-[10px] font-semibold tracking-[0.1em] text-subtle uppercase">
               <th className="py-2.5 pr-3 pl-5 font-semibold">Invoice</th>
               <th className="px-3 font-semibold">Payee</th>
               <th className="px-3 font-semibold">Category</th>
@@ -604,7 +604,7 @@ function Ledger() {
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   onClick={() => setPreview(r)}
-                  className="cursor-pointer border-b border-[rgba(15,23,42,0.05)] text-[11.5px] last:border-0 hover:bg-cobalt/[0.03]"
+                  className="cursor-pointer border-b border-hairline text-[11.5px] last:border-0 hover:bg-cobalt/[0.03]"
                 >
                   <td className="py-2.5 pr-3 pl-5">
                     <div className="num font-semibold text-ink">{r.id}</div>
@@ -645,7 +645,7 @@ function Ledger() {
           </tbody>
         </table>
       </div>
-      <div className="flex items-center gap-1.5 border-t border-[rgba(15,23,42,0.06)] px-5 py-2.5 text-[10.5px] text-subtle">
+      <div className="flex items-center gap-1.5 border-t border-hairline px-5 py-2.5 text-[10.5px] text-subtle">
         <Landmark size={12} /> Escrow rows settle automatically on milestone proof. {ROLES.exporter.label} proceeds are receivables, not spend.
       </div>
       <InvoicePreview row={preview} onClose={() => setPreview(null)} />

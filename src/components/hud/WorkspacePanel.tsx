@@ -456,7 +456,7 @@ function NextStep({ model, primary, compact }: { model: PanelModel; primary: Act
       {primary ? (
         <button
           onClick={primary.onClick}
-          className="group mt-3 flex min-h-10 w-full items-center gap-2.5 rounded-xl bg-cobalt px-3 py-2 text-left text-[13px] font-semibold text-white shadow-[0_8px_20px_-8px_rgb(37_99_235/0.75),inset_0_1px_0_rgb(255_255_255/0.2)] transition-all hover:brightness-110 active:scale-[0.99]"
+          className="group mt-3 flex min-h-10 w-full items-center gap-2.5 rounded-xl bg-gold px-3 py-2 text-left text-[13px] font-semibold text-gold-ink shadow-[0_8px_20px_-8px_rgb(232_181_74/0.5),inset_0_1px_0_rgb(255_255_255/0.2)] transition-all hover:brightness-110 active:scale-[0.99]"
         >
           <span className="shrink-0">{primary.icon}</span>
           <span className="min-w-0 flex-1">{primary.label}</span>

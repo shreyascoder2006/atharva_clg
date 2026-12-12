@@ -156,7 +156,7 @@ function MessageChip({ chip, shipment, removable, onRemove }: { chip: MsgChip; s
   const setView = useShipment((s) => s.setView);
   const select = useShipment((s) => s.selectShipment);
   const target = chipTarget(chip);
-  const style = { color: hex, background: `color-mix(in oklab, ${hex} 8%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 22%, transparent)` };
+  const style = { color: hex, background: `color-mix(in oklab, ${hex} 8%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${hex} 22%, transparent)` };
   const cls = `inline-flex h-[22px] items-center gap-1 rounded-lg px-2 text-[10.5px] font-semibold ${chip.kind === 'hash' || chip.kind === 'doc' ? 'num' : ''}`;
   if (removable)
     return (
@@ -216,7 +216,7 @@ function Thread() {
 
   return (
     <section className={`${panel} flex flex-col overflow-hidden`} aria-label={`${c.name} thread`}>
-      <header className="flex items-center gap-3 border-b border-[rgba(15,23,42,0.06)] px-5 py-3">
+      <header className="flex items-center gap-3 border-b border-hairline px-5 py-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 className="num truncate text-[14px] font-semibold text-ink max-lg:sr-only">{c.name}</h2>
@@ -371,7 +371,7 @@ function Composer({ quick }: { quick: string[] }) {
     'h-7 rounded-full bg-cobalt/[0.07] px-2.5 text-[11px] font-semibold text-cobalt shadow-[inset_0_0_0_1px_rgb(37_99_235/0.15)] transition-colors hover:bg-cobalt/[0.12]';
 
   return (
-    <div className="border-t border-[rgba(15,23,42,0.06)] px-4 pt-2.5 pb-3">
+    <div className="border-t border-hairline px-4 pt-2.5 pb-3">
       <div className="mb-2 flex flex-wrap gap-1.5">
         <button onClick={attach} className={insertCls}>
           + Attach {titleDoc?.id === 'awb' ? 'HAWB' : 'e-BL'}
@@ -400,7 +400,7 @@ function Composer({ quick }: { quick: string[] }) {
           ))}
         </div>
       )}
-      <div className="flex items-end gap-2 rounded-2xl bg-white p-2 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.1)] focus-within:shadow-[inset_0_0_0_1.5px_rgb(37_99_235/0.55),0_0_0_4px_rgb(37_99_235/0.08)]">
+      <div className="flex items-end gap-2 rounded-2xl bg-paper p-2 shadow-[inset_0_0_0_1px_var(--hud-ring)] focus-within:shadow-[inset_0_0_0_1.5px_rgb(37_99_235/0.55),0_0_0_4px_rgb(37_99_235/0.08)]">
         <span className="mb-0.5 flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900/[0.04] py-1 pr-2 pl-1" title={`Posting as ${ROLES[role].label}`}>
           <RoleAvatar role={role} shipment={CHANNEL_BY_ID[channel].shipment ?? undefined} size={20} />
           <RoleBadge role={role} />
@@ -423,7 +423,7 @@ function Composer({ quick }: { quick: string[] }) {
         <button
           onClick={() => send()}
           disabled={!text.trim() && !attached.length}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-cobalt text-white shadow-[0_6px_14px_-6px_rgb(37_99_235/0.8)] transition-all hover:brightness-110 active:scale-95 disabled:bg-slate-200 disabled:shadow-none"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gold text-gold-ink shadow-[0_6px_14px_-6px_rgb(232_181_74/0.55)] transition-all hover:brightness-110 active:scale-95 disabled:bg-slate-200 disabled:shadow-none"
           aria-label="Send message"
         >
           <ArrowUp size={15} strokeWidth={2.5} />
@@ -465,11 +465,11 @@ function MiniBrief() {
       <div className="text-[12px] text-muted">
         {def.origin} → {def.destination} · {def.carrier}
       </div>
-      <div className="mt-3 rounded-xl bg-[#F7F9FC] px-2 pt-1 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.04)]">
+      <div className="mt-3 rounded-xl bg-[#F7F9FC] px-2 pt-1 shadow-[inset_0_0_0_1px_var(--hud-ring)]">
         <ModeTrack legs={row.legs} labels width={260} />
       </div>
 
-      <div className="mt-3 rounded-2xl p-3" style={{ background: `color-mix(in oklab, ${TONE_HEX[holderTone]} 6%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${TONE_HEX[holderTone]} 18%, transparent)` }}>
+      <div className="mt-3 rounded-2xl p-3" style={{ background: `color-mix(in oklab, ${TONE_HEX[holderTone]} 6%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${TONE_HEX[holderTone]} 18%, transparent)` }}>
         <div className="eyebrow" style={{ color: TONE_HEX[holderTone] }}>
           Baton holder
         </div>
@@ -500,7 +500,7 @@ function MiniBrief() {
         {pinned.map((d) => {
           const st = docState(id, d, state, statuses);
           return (
-            <li key={d.id} className="flex items-center gap-2 rounded-xl bg-white px-2.5 py-2 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.06)]">
+            <li key={d.id} className="flex items-center gap-2 rounded-xl bg-paper px-2.5 py-2 shadow-[inset_0_0_0_1px_var(--hud-ring)]">
               <FileText size={13} className="shrink-0 text-muted" />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="truncate text-[11.5px] font-semibold text-ink">{d.name}</div>

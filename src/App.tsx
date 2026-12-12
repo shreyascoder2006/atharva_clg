@@ -17,13 +17,17 @@ import { BAR_H, GAP, useHudLayout } from '@/components/shell/hudLayout';
 import { NAV_BAR_MOBILE, railOffset, useIsMobile } from '@/components/shell/layout';
 import { Sidebar } from '@/components/shell/Sidebar';
 import { DocXrayModal } from '@/components/xray/DocXrayModal';
+import { CommandPalette } from '@/components/shell/CommandPalette';
 import { ROLE_ORDER, ULIP } from '@/data/shipment';
+import { LIVE_VIEWS } from '@/data/liveViews';
 import { pathForView, VIEWS, viewFromPath, type ViewId } from '@/lib/routes';
 import { STAGE } from '@/lib/stage';
 import { useShipment } from '@/store/shipment';
 
 // The twin has its own Canvas, grid and orbit controls: load it on the first dive.
 const CargoTwinModal = lazy(() => import('@/components/twin/CargoTwinModal').then((m) => ({ default: m.CargoTwinModal })));
+const LIVE_IDS = new Set(LIVE_VIEWS.map((v) => v.id));
+const LiveView = lazy(() => import('@/components/live/LiveView').then((m) => ({ default: m.LiveView })));
 
 // Each dashboard is its own chunk, prefetched once the globe is up.
 const loaders = {
@@ -96,6 +100,22 @@ function useRouteSync() {
   }, []);
 }
 
+/** `?live=<id>` opens that live view straight away (a link someone can share); closing it drops the parameter. */
+function useLiveLink() {
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('live');
+    if (id && LIVE_IDS.has(id)) useShipment.getState().enterLive(id);
+    return useShipment.subscribe((s, prev) => {
+      if (s.live === prev.live) return;
+      const q = new URLSearchParams(window.location.search);
+      if (s.live) q.set('live', s.live);
+      else q.delete('live');
+      const search = q.toString();
+      window.history.replaceState(null, '', window.location.pathname + (search ? `?${search}` : ''));
+    });
+  }, []);
+}
+
 function usePrefetchPages() {
   useEffect(() => {
     const run = () => Object.values(loaders).forEach((load) => void load());
@@ -110,7 +130,8 @@ function useShortcuts() {
       const el = e.target as HTMLElement;
       const s = useShipment.getState();
       // ⌘K / Ctrl+K opens the shipment switcher on the Control Tower, even from a field.
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && s.view === 'tower') {
+      // Everywhere else (dashboards, live views) it opens the command palette instead.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && s.view === 'tower' && !s.live) {
         e.preventDefault();
         if (s.focusMode) s.setFocusMode(false);
         s.setSwitcher(!s.switcherOpen);
@@ -130,7 +151,8 @@ function useShortcuts() {
         return;
       }
       if (e.key === 'Escape') {
-        if (s.site) s.exitSite();
+        if (s.live) s.exitLive();
+        else if (s.site) s.exitSite();
         else if (s.xrayOpen) s.setXray(false);
         else if (s.twin !== 'closed') s.closeTwin();
         else if (s.phoneOpen) s.setPhone(false);
@@ -138,7 +160,7 @@ function useShortcuts() {
         return;
       }
       // F toggles focus mode (globe only, for presenting).
-      if (s.site) return; // Keys belong to the site twin while it is open.
+      if (s.site || s.live) return; // Keys belong to the site twin or live view while it is open.
       if (e.key.toLowerCase() === 'f' && s.view === 'tower' && !s.xrayOpen && s.twin === 'closed') {
         s.setFocusMode(!s.focusMode);
         return;
@@ -156,6 +178,7 @@ export default function App() {
   const view = useShipment((s) => s.view);
   const collapsed = useShipment((s) => s.navCollapsed);
   const twinLoaded = useShipment((s) => s.twinLoaded);
+  const liveLoaded = useShipment((s) => s.liveLoaded);
   const mobile = useIsMobile();
   const tower = view === 'tower';
 
@@ -167,6 +190,7 @@ export default function App() {
   useShortcuts();
   useResponsivePanel();
   useRouteSync();
+  useLiveLink();
   usePrefetchPages();
 
   return (
@@ -193,7 +217,7 @@ export default function App() {
           {!tower && (
             <motion.main
               key={view}
-              className="pointer-events-auto absolute inset-0 bg-[radial-gradient(120%_95%_at_50%_8%,#FAFCFF_0%,#F1F6FC_46%,#E6EFFA_100%)]"
+              className="pointer-events-auto absolute inset-0 bg-[radial-gradient(120%_95%_at_50%_8%,var(--color-porcelain)_0%,var(--color-studio-2)_60%,var(--color-studio)_100%)]"
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0, transition: { duration: 0.24, ease: [0.16, 1, 0.3, 1] } }}
               exit={{ opacity: 0, y: -6, transition: { duration: 0.14 } }}
@@ -223,6 +247,12 @@ export default function App() {
           <CargoTwinModal />
         </Suspense>
       )}
+      {liveLoaded && (
+        <Suspense fallback={null}>
+          <LiveView />
+        </Suspense>
+      )}
+      <CommandPalette />
     </div>
     </MotionConfig>
   );
@@ -253,7 +283,7 @@ function PageSkeleton() {
       <div className="mt-3 h-6 w-80 animate-pulse rounded bg-slate-900/[0.06]" />
       <div className="mt-6 grid grid-cols-4 gap-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-[120px] animate-pulse rounded-[20px] bg-white/70" />
+          <div key={i} className="h-[120px] animate-pulse rounded-[20px] bg-paper/70" />
         ))}
       </div>
     </div>

@@ -207,6 +207,10 @@ export interface ShipmentState extends Facts {
   site: string | null;
   /** Set on the first site visit so the lazily loaded scene stays mounted for its exit. */
   siteLoaded: boolean;
+  /** The port or highway open as a live 3D view (data/liveViews.ts), if any. */
+  live: string | null;
+  /** Set on the first live view so the lazily loaded scene stays mounted. */
+  liveLoaded: boolean;
   /** The active lens's legend card above the lens control. */
   legendOpen: boolean;
   /** Globe layers from the Layers popover. */
@@ -252,6 +256,8 @@ export interface ShipmentState extends Facts {
   setSwitcher: (open: boolean) => void;
   enterSite: (id: string) => void;
   exitSite: () => void;
+  enterLive: (id: string) => void;
+  exitLive: () => void;
   setLegend: (open: boolean) => void;
   setLayer: <K extends keyof GlobeLayers>(key: K, value: GlobeLayers[K]) => void;
   setMotionPaused: (paused: boolean) => void;
@@ -306,7 +312,8 @@ const NAV_KEY = 'osp.nav.collapsed';
 function initialNavCollapsed(): boolean {
   try {
     const v = localStorage.getItem(NAV_KEY);
-    return v === null ? true : v === '1';
+    // Wide screens start with the full sidebar; narrower ones with the icon rail.
+    return v === null ? window.innerWidth < 1360 : v === '1';
   } catch {
     return true;
   }
@@ -467,6 +474,8 @@ export const useShipment = create<ShipmentState>((set, get) => {
     switcherOpen: false,
     site: null,
     siteLoaded: false,
+    live: null,
+    liveLoaded: false,
     legendOpen: false,
     // On the photoreal stage the dot matrix and the 15° grid would read as game UI over
     // a real planet, so they start off (still one toggle away in Layers).
@@ -683,6 +692,12 @@ export const useShipment = create<ShipmentState>((set, get) => {
       set({ site: id, siteLoaded: true, phoneOpen: false, xrayOpen: false });
     },
     exitSite: () => set({ site: null }),
+    enterLive: (id) => {
+      const s = get();
+      if (s.live === id) return;
+      set({ live: id, liveLoaded: true, phoneOpen: false, xrayOpen: false, switcherOpen: false, twin: 'closed' });
+    },
+    exitLive: () => set({ live: null }),
     setLegend: (legendOpen) => set({ legendOpen }),
     setLayer: (key, value) => set((s) => ({ layers: { ...s.layers, [key]: value } })),
     setMotionPaused: (motionPaused) => set({ motionPaused }),

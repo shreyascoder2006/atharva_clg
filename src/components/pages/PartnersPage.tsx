@@ -248,7 +248,7 @@ function QuoteCard({
   return (
     <motion.article
       layout
-      className="relative flex flex-col rounded-[20px] border bg-white/80 p-4 backdrop-blur-xl"
+      className="relative flex flex-col rounded-[20px] border bg-paper/80 p-4 backdrop-blur-xl"
       animate={{
         borderColor: assigned ? 'rgba(5,150,105,0.55)' : 'rgba(15,23,42,0.08)',
         boxShadow: assigned
@@ -276,7 +276,7 @@ function QuoteCard({
           <span
             key={b}
             className="inline-flex h-[22px] items-center gap-1 rounded-full px-2 text-[10.5px] font-semibold"
-            style={{ color: TONE_HEX[BADGE_STYLE[b].tone], background: `color-mix(in oklab, ${TONE_HEX[BADGE_STYLE[b].tone]} 10%, white)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${TONE_HEX[BADGE_STYLE[b].tone]} 22%, transparent)` }}
+            style={{ color: TONE_HEX[BADGE_STYLE[b].tone], background: `color-mix(in oklab, ${TONE_HEX[BADGE_STYLE[b].tone]} 10%, var(--color-paper))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${TONE_HEX[BADGE_STYLE[b].tone]} 22%, transparent)` }}
           >
             {BADGE_STYLE[b].icon}
             {b}
@@ -366,7 +366,7 @@ function QuoteCard({
               onClick={() => assign(q.partner)}
               disabled={!!lock}
               title={lock ?? `Assign ${p.name} as freight forwarder`}
-              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-cobalt text-[12.5px] font-semibold text-white shadow-[0_8px_20px_-10px_rgb(37_99_235/0.8),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98] disabled:bg-slate-300 disabled:shadow-none"
+              className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gold text-[12.5px] font-semibold text-gold-ink shadow-[0_8px_20px_-10px_rgb(232_181_74/0.55),inset_0_1px_0_rgb(255_255_255/0.25)] transition-all hover:brightness-110 active:scale-[0.98] disabled:bg-slate-300 disabled:shadow-none"
             >
               {lock ? <Lock size={14} /> : <Sparkles size={14} />}
               {lock ? 'Locked' : 'Assign Partner'}

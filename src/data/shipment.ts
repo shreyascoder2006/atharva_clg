@@ -145,6 +145,25 @@ export const PLACES = P({
   bom: { name: 'Mumbai CSMIA', code: 'BOM', at: [19.0896, 72.8656] },
   los: { name: 'Lagos', code: 'LOS', at: [6.5774, 3.3212] },
   chongqing: { name: 'Chongqing', sub: 'Tuanjiecun rail port', code: 'CNCKG', at: [29.62, 106.39] },
+
+  // Twelve more corridors: India's other gateways (Chennai, Cochin, Vizag, the Western
+  // Dedicated Freight Corridor) and the Atlantic, Indian Ocean and South-East Asian trades.
+  portKlang: { name: 'Port Klang', code: 'MYPKG', at: [2.97, 101.3] },
+  cochin: { name: 'Kochi · Vallarpadam', code: 'INCOK', at: [9.97, 76.25] },
+  durban: { name: 'Durban', code: 'ZADUR', at: [-29.87, 31.05] },
+  vizag: { name: 'Visakhapatnam', code: 'INVTZ', at: [17.68, 83.3] },
+  chittagong: { name: 'Chattogram', code: 'BDCGP', at: [22.27, 91.8] },
+  fremantle: { name: 'Fremantle', code: 'AUFRE', at: [-32.05, 115.74] },
+  dadri: { name: 'Dadri ICD', sub: 'Western DFC terminus', code: 'INDER', at: [28.55, 77.55] },
+  del: { name: 'Delhi IGI Cargo', code: 'DEL', at: [28.5562, 77.1] },
+  dxb: { name: 'Dubai DXB', code: 'DXB', at: [25.2532, 55.3657] },
+  sin: { name: 'Singapore Changi', code: 'SIN', at: [1.3644, 103.9915] },
+  maa: { name: 'Chennai Air Cargo', code: 'MAA', at: [12.99, 80.1693] },
+  lhr: { name: 'London Heathrow', code: 'LHR', at: [51.47, -0.4543] },
+  ccu: { name: 'Kolkata CCU', code: 'CCU', at: [22.6547, 88.4467] },
+  hkg: { name: 'Hong Kong HKG', code: 'HKG', at: [22.308, 113.9185] },
+  gru: { name: 'São Paulo GRU', code: 'GRU', at: [-23.4356, -46.4731] },
+  mad: { name: 'Madrid MAD', code: 'MAD', at: [40.4983, -3.5676] },
 });
 
 export type PlaceId = keyof typeof PLACES;
@@ -601,6 +620,52 @@ export const ROUTES = {
     waypoints: [PLACES.chongqing.at, [34.34, 108.94], [36.06, 103.83], [43.83, 87.62], [45.17, 82.57], [46.95, 79.66],
       [49.8, 73.1], [51.17, 71.43], [54.87, 69.15], [56.84, 60.6], [55.79, 49.12], [55.75, 37.62], [54.78, 32.05],
       [53.9, 27.56], [52.09, 23.69], [52.23, 21.01], [52.41, 16.93], [52.52, 13.4], [52.37, 9.73], PLACES.duisburg.at],
+  },
+
+  // --- Twelve more corridors. Sea lanes validated like the ones above. ---------------
+  ambChennaiPortKlang: {
+    id: 'ambChennaiPortKlang', mode: 'sea', label: 'Chennai → Port Klang', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 8],
+    waypoints: [PLACES.chennai.at, [12.4, 82.5], [9.2, 89.0], [6.3, 93.2], [6.25, 94.6], [6.0, 96.5], [5.3, 98.4], [3.6, 100.4], PLACES.portKlang.at],
+  },
+  ambCochinDurban: {
+    id: 'ambCochinDurban', mode: 'sea', label: 'Kochi → south of Madagascar → Durban', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 6],
+    waypoints: [PLACES.cochin.at, [8.6, 74.6], [-2.0, 63.0], [-14.0, 54.0], [-27.0, 46.5], [-30.0, 36.0], PLACES.durban.at],
+  },
+  ambVizagChittagong: {
+    id: 'ambVizagChittagong', mode: 'sea', label: 'Visakhapatnam → Chattogram', windiness: 1, liftScale: 0.4,
+    touchdowns: [0, 4],
+    waypoints: [PLACES.vizag.at, [17.9, 84.6], [20.2, 88.6], [21.4, 91.2], PLACES.chittagong.at],
+  },
+  ambSingaporeFremantle: {
+    id: 'ambSingaporeFremantle', mode: 'sea', label: 'Singapore → Lombok Strait → Fremantle', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 8, 12],
+    waypoints: [PLACES.singapore.at, [1.3, 104.3], [1.4, 104.6], [1.0, 105.4], [-1.0, 107.2], [-3.4, 109.4], [-5.4, 112.6], [-7.55, 115.4],
+      [-8.6, 115.83], [-9.6, 115.6], [-18.0, 112.5], [-28.0, 112.4], PLACES.fremantle.at],
+  },
+  ambSantosRotterdam: {
+    id: 'ambSantosRotterdam', mode: 'sea', label: 'Santos → Rotterdam', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 15],
+    waypoints: [PLACES.santos.at, [-24.4, -45.5], [-24.2, -41.5], [-19.5, -37.2], [-8.0, -32.6], [2.0, -28.5], [15.0, -26.6],
+      [30.0, -21.0], [40.0, -13.5], [44.0, -10.0], [47.6, -6.8], [49.4, -6.6], [50.1, -2.4], [50.9, 1.0], [51.75, 2.6], PLACES.rotterdam.at],
+  },
+  ambJnptDurban: {
+    id: 'ambJnptDurban', mode: 'sea', label: 'JNPT → Mozambique Channel → Durban', windiness: 1, liftScale: 0.45,
+    touchdowns: [0, 7],
+    waypoints: [PLACES.jnpt.at, [18.62, 72.4], [10.0, 66.0], [0.0, 54.0], [-9.5, 45.5], [-16.0, 41.8], [-25.0, 36.0], PLACES.durban.at],
+  },
+  ambAirDelDxb: { id: 'ambAirDelDxb', mode: 'air', label: 'Delhi → Dubai', windiness: 1, liftScale: 0.55, waypoints: [PLACES.del.at, PLACES.dxb.at] },
+  ambAirBlrSin: { id: 'ambAirBlrSin', mode: 'air', label: 'Bengaluru → Singapore', windiness: 1, liftScale: 0.55, waypoints: [PLACES.blr.at, PLACES.sin.at] },
+  ambAirMaaLhr: { id: 'ambAirMaaLhr', mode: 'air', label: 'Chennai → London Heathrow', windiness: 1, liftScale: 0.55, waypoints: [PLACES.maa.at, PLACES.lhr.at] },
+  ambAirCcuHkg: { id: 'ambAirCcuHkg', mode: 'air', label: 'Kolkata → Hong Kong', windiness: 1, liftScale: 0.55, waypoints: [PLACES.ccu.at, PLACES.hkg.at] },
+  ambAirGruMad: { id: 'ambAirGruMad', mode: 'air', label: 'São Paulo → Madrid', windiness: 1, liftScale: 0.55, waypoints: [PLACES.gru.at, PLACES.mad.at] },
+  ambRailJnptDadri: {
+    id: 'ambRailJnptDadri', mode: 'rail', label: 'JNPT → Dadri · Western Dedicated Freight Corridor',
+    windiness: 1.12, stepKm: 10,
+    // Bhiwandi, Vapi, Surat, Vadodara, Palanpur, Marwar, Ajmer, Phulera, Rewari
+    waypoints: [PLACES.jnpt.at, [19.3, 73.06], [20.39, 72.91], [21.2, 72.86], [22.31, 73.18], [24.17, 72.43], [25.72, 73.6],
+      [26.45, 74.64], [26.87, 75.24], [28.2, 76.62], PLACES.dadri.at],
   },
 } satisfies Record<string, RouteDef>;
 

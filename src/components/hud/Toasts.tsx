@@ -33,7 +33,7 @@ function ToastCard({ t }: { t: Toast }) {
       className="glass-strong pointer-events-auto w-full overflow-hidden rounded-2xl"
     >
       <div className="flex items-start gap-2.5 p-3">
-        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg" style={{ color: hex, background: `color-mix(in oklab, ${hex} 12%, white)` }}>
+        <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg" style={{ color: hex, background: `color-mix(in oklab, ${hex} 12%, var(--color-paper))` }}>
           <Icon size={13} />
         </span>
         <div className="min-w-0 flex-1">
@@ -47,7 +47,7 @@ function ToastCard({ t }: { t: Toast }) {
                   initial={{ opacity: 0.25, scale: 0.8 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.25 + i * 0.22, type: 'spring', stiffness: 400, damping: 20 }}
-                  className="flex items-center gap-1 rounded-full bg-white/80 py-0.5 pr-1.5 pl-0.5 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.06)]"
+                  className="flex items-center gap-1 rounded-full bg-paper/80 py-0.5 pr-1.5 pl-0.5 shadow-[inset_0_0_0_1px_var(--hud-ring)]"
                   title={`Delivered to ${ROLES[r].label}`}
                 >
                   <RoleAvatar role={r} size={16} />

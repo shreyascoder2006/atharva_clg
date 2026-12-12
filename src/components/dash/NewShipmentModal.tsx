@@ -69,7 +69,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
         transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
         className="glass-strong relative flex max-h-[calc(100vh-32px)] w-[760px] max-w-full flex-col overflow-hidden rounded-[24px]"
       >
-        <div className="flex items-center gap-3 border-b border-[rgba(15,23,42,0.06)] px-5 py-3.5">
+        <div className="flex items-center gap-3 border-b border-hairline px-5 py-3.5">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-cobalt to-[#7c9bff] text-white shadow-[0_6px_16px_-6px_rgb(37_99_235/0.8)]">
             <PackagePlus size={17} />
           </span>
@@ -106,7 +106,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
                     track(created);
                     onClose();
                   }}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_20px_-10px_rgb(37_99_235/0.8)] hover:brightness-110"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-[12.5px] font-semibold text-gold-ink shadow-[0_8px_20px_-10px_rgb(232_181_74/0.55)] hover:brightness-110"
                 >
                   Track on 3D Globe <ArrowRight size={14} />
                 </button>
@@ -125,7 +125,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
                       role="radio"
                       aria-checked={active}
                       onClick={() => pick(l)}
-                      className="relative flex items-center gap-3 rounded-2xl bg-white p-3 text-left transition-shadow"
+                      className="relative flex items-center gap-3 rounded-2xl bg-paper p-3 text-left transition-shadow"
                       style={{ boxShadow: active ? 'inset 0 0 0 1.5px rgba(37,99,235,0.6), 0 8px 20px -14px rgba(37,99,235,0.6)' : 'inset 0 0 0 1px rgba(15,23,42,0.08)' }}
                     >
                       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${l.mode === 'air' ? 'bg-sky/10 text-sky' : 'bg-cobalt/10 text-cobalt'}`}>
@@ -170,7 +170,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
                 </Field>
               </div>
 
-              <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[#F7F9FC] p-3 shadow-[inset_0_0_0_1px_rgb(15_23_42/0.05)] max-sm:grid-cols-1">
+              <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[#F7F9FC] p-3 shadow-[inset_0_0_0_1px_var(--hud-ring)] max-sm:grid-cols-1">
                 <Summary label="Freight estimate" value={<CountUp value={freight} format={(n) => formatUsd(n)} duration={0.5} />} />
                 <Summary label={`ETA ${lane.destination}`} value={formatStamp(etaH, lane.destTz).slice(0, 16)} />
                 <Summary
@@ -188,12 +188,12 @@ function Dialog({ onClose }: { onClose: () => void }) {
         </AnimatePresence>
 
         {!created && (
-          <div className="flex items-center justify-between gap-3 border-t border-[rgba(15,23,42,0.06)] bg-white/70 px-5 py-3">
+          <div className="flex items-center justify-between gap-3 border-t border-hairline bg-paper/70 px-5 py-3">
             <span className="text-[11px] text-muted">{valid ? `Books ${Math.round(km).toLocaleString('en-US')} km on ${lane.route.label}.` : 'Enter a cargo description, a weight between 50 and 40,000 kg, and a value.'}</span>
             <button
               onClick={submit}
               disabled={!valid}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-[0_8px_20px_-10px_rgb(37_99_235/0.8)] transition-all hover:brightness-110 active:scale-[0.98] disabled:bg-slate-300 disabled:shadow-none"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gold px-4 text-[12.5px] font-semibold text-gold-ink shadow-[0_8px_20px_-10px_rgb(232_181_74/0.55)] transition-all hover:brightness-110 active:scale-[0.98] disabled:bg-slate-300 disabled:shadow-none"
             >
               <PackagePlus size={14} /> Create & draw on globe
             </button>
@@ -205,7 +205,7 @@ function Dialog({ onClose }: { onClose: () => void }) {
 }
 
 const input =
-  'h-9 w-full rounded-xl bg-white px-3 text-[12.5px] text-ink shadow-[inset_0_0_0_1px_rgb(15_23_42/0.1)] outline-none focus:shadow-[inset_0_0_0_1.5px_rgb(37_99_235/0.6),0_0_0_4px_rgb(37_99_235/0.08)]';
+  'h-9 w-full rounded-xl bg-paper px-3 text-[12.5px] text-ink shadow-[inset_0_0_0_1px_var(--hud-ring)] outline-none focus:shadow-[inset_0_0_0_1.5px_rgb(37_99_235/0.6),0_0_0_4px_rgb(37_99_235/0.08)]';
 
 function Field({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) {
   return (
