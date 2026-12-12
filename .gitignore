@@ -3,6 +3,9 @@ node_modules/
 .pnp
 .pnp.js
 
+# Smoke-test screenshots
+test-results/
+
 # Production build artifacts
 dist/
 dist-ssr/

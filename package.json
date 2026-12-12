@@ -13,6 +13,7 @@
     "typecheck": "tsc -b --pretty",
     "lint": "eslint .",
     "test": "vitest run",
+    "smoke:autopilot": "node scripts/autopilot-smoke.cjs",
     "gen:dots": "node scripts/gen-globe-dots.mjs",
     "gen:land": "node scripts/gen-land-paths.mjs"
   },
