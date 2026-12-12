@@ -1,13 +1,12 @@
 /**
  * Partner marketplace: forwarders bidding for the selected shipment.
  *
- * The four company names are real logistics brands, used only to make the
- * marketplace legible. Every quote, score, contact name and statistic below is
- * invented demo data and says nothing about how those companies actually perform.
+ * The four companies are fictional. Every name, quote, score, contact and statistic
+ * below is invented demo data and does not describe any real company.
  */
 import type { ShipmentId } from './shipment';
 
-export type PartnerId = 'maersk' | 'bluedart' | 'allcargo' | 'dhl';
+export type PartnerId = 'harbourline' | 'swiftwing' | 'konkan' | 'trident';
 export type CarbonGrade = 'A' | 'B' | 'C' | 'D';
 
 export interface Partner {
@@ -43,12 +42,12 @@ export interface Quote {
 }
 
 export const PARTNERS: Record<PartnerId, Partner> = {
-  maersk: {
-    id: 'maersk',
-    name: 'Maersk India',
-    short: 'Maersk India',
+  harbourline: {
+    id: 'harbourline',
+    name: 'Harbourline Maritime India',
+    short: 'Harbourline',
     kind: 'Ocean carrier · integrated logistics',
-    monogram: 'MI',
+    monogram: 'HM',
     accent: '#0EA5E9',
     contact: { person: 'Nikhil Rao', title: 'Key Account Lead · Mumbai' },
     otp: 0.94,
@@ -59,12 +58,12 @@ export const PARTNERS: Record<PartnerId, Partner> = {
     rating: 4.7,
     volume90d: 412,
   },
-  bluedart: {
-    id: 'bluedart',
-    name: 'BlueDart Global',
-    short: 'BlueDart Global',
+  swiftwing: {
+    id: 'swiftwing',
+    name: 'Swiftwing Express Global',
+    short: 'Swiftwing Express',
     kind: 'Express & air freight',
-    monogram: 'BD',
+    monogram: 'SW',
     accent: '#2563EB',
     contact: { person: 'Kavya Menon', title: 'Global Accounts · Bengaluru' },
     otp: 0.97,
@@ -75,12 +74,12 @@ export const PARTNERS: Record<PartnerId, Partner> = {
     rating: 4.6,
     volume90d: 268,
   },
-  allcargo: {
-    id: 'allcargo',
-    name: 'Allcargo Multimodal',
-    short: 'Allcargo',
+  konkan: {
+    id: 'konkan',
+    name: 'Konkan Multimodal',
+    short: 'Konkan Multimodal',
     kind: 'Multimodal · CFS & rail',
-    monogram: 'AC',
+    monogram: 'KM',
     accent: '#059669',
     contact: { person: 'Rohit Bhosale', title: 'Multimodal Desk · Navi Mumbai' },
     otp: 0.91,
@@ -91,12 +90,12 @@ export const PARTNERS: Record<PartnerId, Partner> = {
     rating: 4.4,
     volume90d: 356,
   },
-  dhl: {
-    id: 'dhl',
-    name: 'DHL Global Forwarding',
-    short: 'DHL Global Fwd',
+  trident: {
+    id: 'trident',
+    name: 'Trident Global Forwarding',
+    short: 'Trident Global Fwd',
     kind: 'Ocean, air & customs brokerage',
-    monogram: 'DG',
+    monogram: 'TG',
     accent: '#D97706',
     contact: { person: 'Sara Fernandes', title: 'Trade Lane Manager · Mumbai' },
     otp: 0.95,
@@ -120,22 +119,22 @@ const air = ['Pickup in reefer', 'Air cargo LEO', 'PMC ULD build', 'Cold-chain m
 /** Live bids per shipment, in USD for the whole move. */
 export const QUOTES: Record<ShipmentId, Quote[]> = {
   'SHP-2611-0482': [
-    { partner: 'maersk', priceUsd: 3480, transitDays: 24, validH: 30, includes: ocean },
-    { partner: 'bluedart', priceUsd: 4920, transitDays: 21, validH: 18, includes: [...ocean.slice(0, 3), 'Priority stowage'] },
-    { partner: 'allcargo', priceUsd: 3120, transitDays: 26, validH: 40, includes: ['ICD rail haul', ...ocean.slice(1)] },
-    { partner: 'dhl', priceUsd: 3890, transitDays: 23, validH: 22, includes: [...ocean, 'Customs brokerage'] },
+    { partner: 'harbourline', priceUsd: 3480, transitDays: 24, validH: 30, includes: ocean },
+    { partner: 'swiftwing', priceUsd: 4920, transitDays: 21, validH: 18, includes: [...ocean.slice(0, 3), 'Priority stowage'] },
+    { partner: 'konkan', priceUsd: 3120, transitDays: 26, validH: 40, includes: ['ICD rail haul', ...ocean.slice(1)] },
+    { partner: 'trident', priceUsd: 3890, transitDays: 23, validH: 22, includes: [...ocean, 'Customs brokerage'] },
   ],
   'SHP-2611-0519': [
-    { partner: 'maersk', priceUsd: 4610, transitDays: 3, validH: 12, includes: air.slice(0, 3) },
-    { partner: 'bluedart', priceUsd: 4180, transitDays: 2, validH: 10, includes: air },
-    { partner: 'allcargo', priceUsd: 4390, transitDays: 3, validH: 16, includes: air.slice(0, 3) },
-    { partner: 'dhl', priceUsd: 4520, transitDays: 2, validH: 8, includes: [...air, 'EU import pre-alert'] },
+    { partner: 'harbourline', priceUsd: 4610, transitDays: 3, validH: 12, includes: air.slice(0, 3) },
+    { partner: 'swiftwing', priceUsd: 4180, transitDays: 2, validH: 10, includes: air },
+    { partner: 'konkan', priceUsd: 4390, transitDays: 3, validH: 16, includes: air.slice(0, 3) },
+    { partner: 'trident', priceUsd: 4520, transitDays: 2, validH: 8, includes: [...air, 'EU import pre-alert'] },
   ],
   'SHP-2611-0494': [
-    { partner: 'maersk', priceUsd: 1260, transitDays: 5, validH: 36, includes: ocean },
-    { partner: 'bluedart', priceUsd: 1690, transitDays: 4, validH: 20, includes: ocean.slice(0, 3) },
-    { partner: 'allcargo', priceUsd: 1090, transitDays: 6, validH: 48, includes: ['Hazira CFS stuffing', ...ocean.slice(1)] },
-    { partner: 'dhl', priceUsd: 1340, transitDays: 5, validH: 26, includes: [...ocean, 'RMS query support'] },
+    { partner: 'harbourline', priceUsd: 1260, transitDays: 5, validH: 36, includes: ocean },
+    { partner: 'swiftwing', priceUsd: 1690, transitDays: 4, validH: 20, includes: ocean.slice(0, 3) },
+    { partner: 'konkan', priceUsd: 1090, transitDays: 6, validH: 48, includes: ['Hazira CFS stuffing', ...ocean.slice(1)] },
+    { partner: 'trident', priceUsd: 1340, transitDays: 5, validH: 26, includes: [...ocean, 'RMS query support'] },
   ],
 };
 

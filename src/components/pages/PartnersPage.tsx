@@ -132,7 +132,7 @@ function Marketplace() {
       <Scorecard quotes={quotes} assigned={assigned} />
 
       <p className="mt-3 text-[11px] text-subtle">
-        Partner names are used for illustration only. Quotes, scores, contacts and volumes are demo data, not real carrier performance.
+        All partners here are fictional companies. Quotes, scores, contacts and volumes are invented demo data.
       </p>
     </>
   );

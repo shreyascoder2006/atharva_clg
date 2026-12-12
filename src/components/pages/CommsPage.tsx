@@ -318,6 +318,7 @@ function Message({ m, grouped }: { m: ChatMessage; grouped: boolean }) {
                 <Smartphone size={9} /> via Driver app
               </span>
             )}
+            {m.simulated && <span className="rounded-md bg-slate-900/[0.06] px-1.5 text-[9.5px] font-semibold text-muted">Simulated reply</span>}
             <span className="num ml-auto text-[10px] text-subtle opacity-70">{formatTime(m.h)}</span>
           </div>
         )}

@@ -438,7 +438,7 @@ export const useShipment = create<ShipmentState>((set, get) => {
   const place = (id: keyof typeof PLACES) => PLACES[id].at;
 
   /** Post into a comms channel. Shipment defaults to the channel's own. */
-  const say = (channel: ChannelId, author: Author, text: string, opts: { chips?: MsgChip[]; via?: 'driver-app'; shipment?: ShipmentId } = {}) =>
+  const say = (channel: ChannelId, author: Author, text: string, opts: { chips?: MsgChip[]; via?: 'driver-app'; shipment?: ShipmentId; simulated?: boolean } = {}) =>
     set((s) => {
       const msg: ChatMessage = {
         id: nextId(),
@@ -449,6 +449,7 @@ export const useShipment = create<ShipmentState>((set, get) => {
         h: s.nowH,
         chips: opts.chips,
         via: opts.via,
+        simulated: opts.simulated,
       };
       // Reading the channel right now counts as having read the new message.
       const reading = s.view === 'comms' && s.channel === channel && typeof document !== 'undefined' && !document.hidden;
@@ -625,7 +626,8 @@ export const useShipment = create<ShipmentState>((set, get) => {
       setTimeout(() => {
         if (!alive()) return;
         set({ typing: null });
-        say(channel, reply.author, reply.text, { chips: reply.chips, shipment, via: reply.via });
+        // These answers are scripted by composeReply, so the thread says so.
+        say(channel, reply.author, reply.text, { chips: reply.chips, shipment, via: reply.via, simulated: true });
         if (opts.intent === 'escalate-cha') get().pushToast({ tone: 'amber', title: `Escalated to the CHA · ${shipment}`, body: 'Response SLA 2h. The thread and the CHA workspace both carry the flag.' }, 3600);
       }, 1500);
     },

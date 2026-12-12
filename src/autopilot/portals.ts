@@ -6,11 +6,11 @@
  * Three kinds, each with fields named after a public API or an official format, so a
  * real connector can fill the same screen later:
  * - road: a lorry receipt (LR) per truck. Field names follow a B2B freight manifest API
- *   (Delhivery B2B `POST /v2/manifest`: pickup_location, dropoff_location, d_mode,
+ *   (`POST /v2/manifest`: pickup_location, dropoff_location, d_mode,
  *   invoices[].n_value and .ewaybill, weight in grams, dimensions, GSTINs), and the
  *   tracking steps follow its LR tracking and proof-of-delivery calls.
  * - ocean: a carrier booking request whose events carry DCSA Track & Trace codes, the
- *   standard that carriers' public APIs follow (Maersk's among them).
+ *   standard that carriers' public APIs follow.
  * - customs: the broker's desk with the shipping bill the platform drafted for them to
  *   check, sign and file on ICEGATE (integrations/shippingBill.ts).
  *

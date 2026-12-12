@@ -309,6 +309,7 @@ export function XrayStudio({ shipment, onClose, onContinue }: { shipment: Shipme
                   <span className="font-medium text-muted">· {Math.round(XRAY_FIX.confidence * 100)}% confidence</span>
                 </div>
                 <div className="mt-0.5 line-clamp-2 text-muted">{XRAY_FIX.rationale}</div>
+                <div className="mt-0.5 text-[10.5px] text-subtle">Scripted demo result: the figures and confidence are fixed sample data, not a live document read.</div>
               </div>
             </motion.div>
           ) : (

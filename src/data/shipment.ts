@@ -957,6 +957,11 @@ export const XRAY_VALUES: Record<XrayDocId, Record<XrayFieldKey, string>> = {
   },
 };
 
+/**
+ * The seeded discrepancy and its AI explanation. This is a scripted fixture: the
+ * weights, the rationale and the 97% confidence are fixed sample data. Nothing reads the
+ * documents or applies a majority rule; that is the intended design, not what runs.
+ */
 export const XRAY_FIX = {
   doc: 'ci' as XrayDocId,
   field: 'gross' as XrayFieldKey,

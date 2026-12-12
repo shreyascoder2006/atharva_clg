@@ -43,11 +43,11 @@ describe('partner marketplace', () => {
     expect(quoteBadges(q)[cheapest.partner]).toContain('Best Value');
   });
   it('reassigning the forwarder changes the party and the escrow payee, nothing else', () => {
-    const assignments = { 'SHP-2611-0482': 'dhl' as const };
-    expect(partyOf(assignments, 'SHP-2611-0482', 'forwarder').org).toBe(PARTNERS.dhl.name);
+    const assignments = { 'SHP-2611-0482': 'trident' as const };
+    expect(partyOf(assignments, 'SHP-2611-0482', 'forwarder').org).toBe(PARTNERS.trident.name);
     expect(partyOf(assignments, 'SHP-2611-0482', 'broker').org).toBe('Nhava Sheva Clearing House');
     expect(partyOf(assignments, 'SHP-2611-0519', 'forwarder').org).toBe('Arabian Gateway Logistics');
-    expect(payeeOf(assignments, 'SHP-2611-0482', { id: 'forwarder', party: 'Arabian Gateway' })).toBe(PARTNERS.dhl.short);
+    expect(payeeOf(assignments, 'SHP-2611-0482', { id: 'forwarder', party: 'Arabian Gateway' })).toBe(PARTNERS.trident.short);
     expect(payeeOf(assignments, 'SHP-2611-0482', { id: 'transporter', party: 'Sahyadri Roadlines' })).toBe('Sahyadri Roadlines');
   });
 });
@@ -64,9 +64,9 @@ describe('comms', () => {
   });
   it('assigning a partner posts to the shipment channel and updates the store', () => {
     const before = useShipment.getState().messages.length;
-    useShipment.getState().assignPartner('allcargo');
+    useShipment.getState().assignPartner('konkan');
     const s = useShipment.getState();
-    expect(s.assignments['SHP-2611-0482']).toBe('allcargo');
+    expect(s.assignments['SHP-2611-0482']).toBe('konkan');
     expect(s.messages.length).toBe(before + 1);
     expect(s.messages[s.messages.length - 1]).toMatchObject({ channel: 'shp-0482', author: 'system' });
   });

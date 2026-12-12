@@ -56,6 +56,8 @@ export interface ChatMessage {
   via?: 'driver-app';
   /** Typed in this browser, by whoever holds the active role. */
   mine?: boolean;
+  /** A scripted answer from the demo, not a person or a live system. */
+  simulated?: boolean;
 }
 
 export type SeedMessage = Omit<ChatMessage, 'id'>;

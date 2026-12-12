@@ -237,7 +237,7 @@ function RequestPage({ view, phase, record, target }: { view: RoadView; phase: P
             </tbody>
           </table>
           <p className="border-t border-[var(--pt-line)] px-3 py-1.5 text-[10.5px] text-[var(--pt-muted)]">
-            Field names follow a public B2B freight API (Delhivery B2B, <span className="font-mono">POST /v2/manifest</span>), so a real carrier connection can fill this screen.
+            Field names follow a public B2B freight API (<span className="font-mono">POST /v2/manifest</span>), so a real carrier connection can fill this screen.
           </p>
         </section>
 

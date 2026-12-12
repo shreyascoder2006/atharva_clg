@@ -47,8 +47,8 @@ only shows it. What the portal shows is limited to the request's `shared` fields
 
 The data follows real API shapes, so a live connection could fill the same screens:
 
-- **Road**: field names from a public B2B freight API's manifest call (Delhivery B2B,
-  `POST /v2/manifest`): `pickup_location`, `dropoff_location`, `d_mode`, `weight` in grams,
+- **Road**: field names from a public B2B freight API's manifest call
+  (`POST /v2/manifest`): `pickup_location`, `dropoff_location`, `d_mode`, `weight` in grams,
   `dimensions[]`, `suborders[].description`, `invoices[].n_value` and `.ewaybill`,
   `seller_gst_tin` and `consignee_gst_tin`. One lorry receipt per truck.
 - **Ocean**: shipment events use DCSA Track & Trace event codes (`RECE`, `CONF`, `GTOT`,

@@ -238,7 +238,7 @@ function BookingPage({ view, phase, record, target }: { view: OceanView; phase: 
             ))}
           </ol>
           <p className="mt-2.5 text-[10.5px] text-[var(--pt-muted)]">
-            Event codes follow the DCSA Track &amp; Trace standard that carriers&apos; public APIs use (Maersk&apos;s among them), so a real carrier feed can drive this list.
+            Event codes follow the DCSA Track &amp; Trace standard that carriers&apos; public APIs use, so a real carrier feed can drive this list.
           </p>
         </section>
 
