@@ -7,7 +7,8 @@ import { AutopilotEngine, type Effects } from './engine';
 import { coverCapacity, scoreProvider } from './matching';
 import { registry, type TargetEntry } from './registry';
 import { buildScript, type GateRequest, type Script } from './script';
-import { useAutopilot } from './store';
+import { PACE, useAutopilot } from './store';
+import { settle } from './voice/speech';
 import { SimulatedTransport, type RequestTransport } from './transport';
 
 interface Run {
@@ -42,7 +43,7 @@ const domEffects: Effects = {
     const from = s.cursor.visible ? s.cursor : { x: to.x - 120, y: to.y + 80 };
     const dist = Math.hypot(to.x - from.x, to.y - from.y);
     const ms = Math.round(Math.min(900, Math.max(350, 350 + dist * 0.55)));
-    s.setCursor({ x: to.x, y: to.y, visible: true, label, target: entry.id, moveMs: ms / s.speed });
+    s.setCursor({ x: to.x, y: to.y, visible: true, label, target: entry.id, moveMs: (ms * PACE) / s.speed });
     return ms;
   },
   click() {
@@ -72,6 +73,7 @@ const domEffects: Effects = {
   hide() {
     useAutopilot.getState().setCursor({ visible: false, target: null });
   },
+  settle,
 };
 
 /** The gate shows what will actually be sent: if the user edited the selection, use it. */

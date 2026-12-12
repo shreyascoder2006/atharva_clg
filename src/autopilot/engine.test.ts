@@ -4,7 +4,7 @@ import { AutopilotEngine, type Effects } from './engine';
 import { GOLDEN_INTENT } from './golden';
 import { TargetTimeout, type Registry, type TargetEntry, type TargetHandlers } from './registry';
 import { buildScript, type Script, type Step } from './script';
-import { useAutopilot } from './store';
+import { PACE, useAutopilot } from './store';
 import { SimulatedTransport } from './transport';
 
 const effects: Effects = { reducedMotion: () => false, point: () => 400, click: () => {}, reveal: async () => {}, hide: () => {} };
@@ -109,7 +109,7 @@ describe('engine', () => {
     const steps: Step[] = [{ kind: 'type', target: 'x', text, label: 'X' }];
     const { e, calls } = engine({ plan: buildScript(GOLDEN_INTENT).plan, steps, requests: {} });
     const run = e.start();
-    await vi.advanceTimersByTimeAsync(400 + 6 * 45);
+    await vi.advanceTimersByTimeAsync((400 + 6 * 45) * PACE);
     e.stop();
     const typed = calls.filter((c) => c.op === 'set').length;
     await vi.advanceTimersByTimeAsync(5000);

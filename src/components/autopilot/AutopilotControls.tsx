@@ -6,10 +6,9 @@ import { Pause, Play, RotateCw, SkipForward, Square } from 'lucide-react';
 import clsx from 'clsx';
 
 import { getEngine } from '@/autopilot/controller';
-import { useAutopilot, type Speed } from '@/autopilot/store';
+import { SPEEDS, useAutopilot } from '@/autopilot/store';
 import { confirmStop, STAGE_TITLE } from './ui';
 
-const SPEEDS: Speed[] = [0.5, 1, 2, 4];
 
 export function AutopilotControls() {
   const status = useAutopilot((s) => s.status);

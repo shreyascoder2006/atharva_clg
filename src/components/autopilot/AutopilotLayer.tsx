@@ -10,7 +10,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ClipboardList, Navigation, Radio, Sparkles, X } from 'lucide-react';
 import clsx from 'clsx';
 
-import { disposeRun, getEngine, simulatedActive, startRun } from '@/autopilot/controller';
+import { newBrief } from '@/autopilot/briefActions';
+import { getEngine, simulatedActive, startRun } from '@/autopilot/controller';
 import { useAutopilotTarget } from '@/autopilot/registry';
 import { isActive, useAutopilot } from '@/autopilot/store';
 import { T } from '@/autopilot/targets';
@@ -26,6 +27,7 @@ import { MissionSummary } from './MissionSummary';
 import { Spotlight } from './Spotlight';
 import { bootDemo, PANEL_W } from './boot';
 import { confirmStop } from './ui';
+import { VoiceButton, VoiceCaption } from './VoiceControl';
 
 export function AutopilotLayer() {
   useRunKeys();
@@ -78,11 +80,13 @@ function Panel() {
               <div className="text-[13.5px] font-semibold text-ink">Shipment Autopilot</div>
               <DemoBadge />
             </div>
+            <VoiceButton />
             <SummaryButton />
             <button onClick={() => setOpen(false)} aria-label="Close autopilot" className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-slate-900/5 hover:text-ink">
               <X size={15} />
             </button>
           </header>
+          <VoiceCaption />
           <div className="min-h-0 flex-1 overflow-y-auto">{showLog ? <MissionLog /> : <AutopilotChat />}</div>
           <AutopilotControls />
           {showLog && !isActive(status) && <AfterRun />}
@@ -94,12 +98,6 @@ function Panel() {
 
 function AfterRun() {
   const status = useAutopilot((s) => s.status);
-  const newBrief = () => {
-    disposeRun();
-    const s = useAutopilot.getState();
-    s.resetRun();
-    s.setBrief({ text: '', base: null, intent: null, answers: {}, source: null, reason: null, parsing: false, error: null });
-  };
   return (
     <div className="flex items-center gap-2 border-t border-hairline px-4 py-2.5 text-[12px]" data-autopilot-ui>
       <span className="text-subtle">{status === 'done' ? 'Mission complete.' : status === 'stopped' ? 'Stopped.' : 'The run ended with an error.'}</span>

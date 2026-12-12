@@ -6,25 +6,19 @@ import { useState } from 'react';
 import { ArrowUp, Loader2, Play } from 'lucide-react';
 
 import { EXAMPLES } from '@/autopilot/golden';
-import { parseRequirement } from '@/autopilot/parseRequirement';
+import { submitBrief } from '@/autopilot/briefActions';
 import { useAutopilot } from '@/autopilot/store';
 import { bootDemo } from './boot';
 import { BriefCard } from './BriefCard';
 
 export function AutopilotChat() {
   const brief = useAutopilot((s) => s.brief);
-  const setBrief = useAutopilot((s) => s.setBrief);
   const [draft, setDraft] = useState('');
 
   const submit = async (text: string) => {
-    const t = text.trim();
-    if (!t || brief.parsing) return;
+    if (!text.trim() || brief.parsing) return;
     setDraft('');
-    setBrief({ text: t, base: null, intent: null, answers: {}, source: null, reason: null, parsing: true, error: null });
-    const out = await parseRequirement(t);
-    // Ignore a reply for a brief the user has since replaced.
-    if (useAutopilot.getState().brief.text !== t) return;
-    setBrief({ base: out.intent, intent: out.intent, source: out.source, reason: out.reason ?? null, parsing: false });
+    await submitBrief(text);
   };
 
   return (

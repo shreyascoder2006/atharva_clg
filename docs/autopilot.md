@@ -16,8 +16,38 @@ npm run dev
   fixed seed. Add `&speed=8` to run it fast (this is what the tests use).
 
 Controls during a run: **Space** pauses and resumes, **Esc** stops (after a confirm),
-**Skip** jumps to the next stage, and the speed switch offers 0.5×, 1×, 2× and 4×.
+**Skip** jumps to the next stage, and the speed switch offers 0.25×, 0.5×, 1×, 2× and 4×.
+1× is paced for presenting (every step takes `PACE` = 1.8 times its raw timing; see
+`store.ts`); 0.25× is slow enough to talk through each click.
 A click anywhere outside the autopilot's own UI pauses the run: it always yields to you.
+
+### Voice mode
+
+Press the microphone in the autopilot panel's header (Chrome or Edge; the browser asks
+for microphone access once). The assistant then reads each stage, narration and approval
+aloud, and listens for:
+
+| Say | Does |
+|---|---|
+| A shipment description ("I want to export 20 tonnes of…") | Parses it into a brief, then asks the follow-ups aloud |
+| "Electronics", "containerised", "no explosives", "CIF"… | Answers the follow-up on screen |
+| "Start autopilot" / "run the demo" | Starts the run |
+| "Approve" / "approve and send", "skip", "edit" | Decides the **one** open gate, like its button |
+| "Pause", "resume", "stop" (then "yes") | Controls the run; stop asks for a spoken yes |
+| "Slower", "faster", "quarter speed", "half speed", "normal speed" | Changes speed |
+| "Summary", "close summary", "new shipment", "repeat", "help", "voice off" | As named |
+
+"Approve all" is refused: approval stays one stage at a time, and the engine still
+refuses any send without its gate's approval. Short commands interrupt the narration; the
+assistant ignores its own voice coming back through the microphone (`isEcho` in
+`src/autopilot/voice/speech.ts`). In voice mode the engine waits for each narration to
+finish before moving on, so the cursor never races ahead of the voice.
+
+Speech recognition is the browser's own (Chrome sends the audio to Google's speech
+service to transcribe it); speech output uses the voices installed on the computer.
+Commands are interpreted by `src/autopilot/voice/commands.ts` (pure, tested), and
+`src/components/autopilot/voiceAssistant.ts` connects them to the same actions as the
+buttons (`src/autopilot/briefActions.ts`).
 
 ### Parsing with Claude (optional)
 

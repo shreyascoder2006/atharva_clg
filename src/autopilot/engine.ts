@@ -11,7 +11,7 @@
  */
 import { Aborted, TargetTimeout, type Registry, type TargetEntry } from './registry';
 import type { GateRequest, Script, Step } from './script';
-import { useAutopilot, type PauseReason } from './store';
+import { PACE, useAutopilot, type PauseReason } from './store';
 import { rng, type RequestTransport } from './transport';
 import type { GateId } from './types';
 
@@ -32,6 +32,8 @@ export interface Effects {
   /** Bring the element into view; resolves once scrolling has settled. */
   reveal(el: HTMLElement, signal: AbortSignal): Promise<void>;
   hide(): void;
+  /** Optional: resolves once anything being read aloud has finished (voice mode). */
+  settle?(signal: AbortSignal): Promise<void>;
 }
 
 export interface EngineOptions {
@@ -74,7 +76,7 @@ export class AutopilotEngine {
   }
 
   private scaled(ms: number) {
-    return ms / this.speed;
+    return (ms * PACE) / this.speed;
   }
 
   /* --- Controls ------------------------------------------------------------------- */
@@ -228,10 +230,12 @@ export class AutopilotEngine {
       case 'chapter':
         this.s.patch({ stage: step.stage });
         log('stage', step.title);
+        await this.o.effects.settle?.(signal);
         return;
       case 'narrate':
         log('narrate', step.text);
         await this.sleep(this.scaled(this.o.effects.reducedMotion() ? 300 : 1100), signal);
+        await this.o.effects.settle?.(signal);
         return;
       case 'wait':
         await this.sleep(this.scaled(step.ms), signal);

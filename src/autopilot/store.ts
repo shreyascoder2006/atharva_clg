@@ -13,7 +13,26 @@ import type { GateRequest } from './script';
 import type { Answers, GateId, OnCarriageMode, ProviderCategory, ShipmentIntent, StageId } from './types';
 
 export type RunStatus = 'idle' | 'running' | 'paused' | 'awaitingApproval' | 'done' | 'stopped' | 'error';
-export type Speed = 0.5 | 1 | 2 | 4 | 8;
+export type Speed = 0.25 | 0.5 | 1 | 2 | 4 | 8;
+/** The speeds offered in the controls (8× is for tests, via ?speed=8). */
+export const SPEEDS: Speed[] = [0.25, 0.5, 1, 2, 4];
+/**
+ * How much slower than the raw step timings "1×" plays, so a presenter can talk over it.
+ * Every engine delay and cursor move is multiplied by this, then divided by the speed.
+ */
+export const PACE = 1.8;
+
+export interface VoiceState {
+  /** Voice mode is on: listening for commands and reading the run aloud. */
+  on: boolean;
+  listening: boolean;
+  speaking: boolean;
+  /** The last thing heard, for the on-screen caption. */
+  heard: string;
+  /** The last thing the autopilot said or did in reply. */
+  reply: string;
+  error: string | null;
+}
 export type PauseReason = { kind: 'user' } | { kind: 'outside' } | { kind: 'target'; target: string; label: string } | { kind: 'error'; message: string };
 
 export type LogKind = 'stage' | 'action' | 'narrate' | 'gate' | 'send' | 'reply' | 'warn' | 'done';
@@ -111,6 +130,7 @@ export interface AutopilotState {
   brief: Brief;
   status: RunStatus;
   speed: Speed;
+  voice: VoiceState;
   demo: boolean;
   stage: StageId | null;
   stepIndex: number;
@@ -128,6 +148,7 @@ export interface AutopilotState {
   setSummaryOpen: (open: boolean) => void;
   setBrief: (b: Partial<Brief>) => void;
   setSpeed: (s: Speed) => void;
+  setVoice: (v: Partial<VoiceState>) => void;
   patch: (p: Partial<AutopilotState>) => void;
   setWs: (p: Partial<Workspace> | ((w: Workspace) => Partial<Workspace>)) => void;
   log_: (kind: LogKind, text: string) => void;
@@ -145,6 +166,7 @@ export const useAutopilot = create<AutopilotState>()((set, get) => ({
   brief: { text: '', base: null, intent: null, answers: {}, source: null, reason: null, parsing: false, error: null },
   status: 'idle',
   speed: 1,
+  voice: { on: false, listening: false, speaking: false, heard: '', reply: '', error: null },
   demo: false,
   stage: null,
   stepIndex: 0,
@@ -162,6 +184,7 @@ export const useAutopilot = create<AutopilotState>()((set, get) => ({
   setSummaryOpen: (summaryOpen) => set({ summaryOpen }),
   setBrief: (b) => set((s) => ({ brief: { ...s.brief, ...b } })),
   setSpeed: (speed) => set({ speed }),
+  setVoice: (v) => set((s) => ({ voice: { ...s.voice, ...v } })),
   patch: (p) => set(p),
   setWs: (p) => set((s) => ({ ws: { ...s.ws, ...(typeof p === 'function' ? p(s.ws) : p) } })),
   log_: (kind, text) => set((s) => ({ log: [...s.log, { id: ++logId, at: Date.now(), kind, stage: s.stage, text }] })),

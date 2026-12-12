@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Cpu, Play, WifiOff } from 'lucide-react';
 import clsx from 'clsx';
 
-import { startRun } from '@/autopilot/controller';
+import { answerBrief, startFromBrief } from '@/autopilot/briefActions';
 import { findPlaces, toPlace, toPort } from '@/autopilot/gazetteer';
 import { applyAnswers } from '@/autopilot/localParser';
 import { plan, questions } from '@/autopilot/planner';
@@ -43,10 +43,7 @@ export function BriefCard() {
     const next = { ...base, ...patch };
     setBrief({ base: next, intent: applyAnswers(next, answers) });
   };
-  const answer = (a: Answers) => {
-    const merged = { ...answers, ...a };
-    setBrief({ answers: merged, intent: applyAnswers(base, merged) });
-  };
+  const answer = answerBrief;
   const qs = questions(base);
   const p = plan(intent, answers);
   const missing = intent.missing.filter((m) => ['commodity', 'quantity', 'origin', 'destination', 'mainMode'].includes(m));
@@ -167,7 +164,7 @@ export function BriefCard() {
         <div className="mb-2 text-[11.5px] text-subtle">
           {p.stages.length} stages · {p.units.kind === 'container20' ? `${p.units.count} × 20ft` : p.units.kind === 'breakbulk' ? 'break-bulk' : ''} · {p.controlled ? 'controlled cargo: quotes only, no booking until licences clear' : 'quotes, then booking'}
         </div>
-        <button className={clsx(primaryBtn, 'w-full')} disabled={missing.length > 0} onClick={() => startRun()} data-action="start">
+        <button className={clsx(primaryBtn, 'w-full')} disabled={missing.length > 0} onClick={() => startFromBrief()} data-action="start">
           <Play size={14} /> Start autopilot
         </button>
         {missing.length > 0 && <div className="mt-1.5 text-[11px] text-crimson">Add {missing.join(', ')} to start.</div>}
