@@ -12,6 +12,7 @@ import { evaluate, LICENCE_FLAG, type Rag } from './compliance/engine';
 import { HS_HINT } from './localParser';
 import { capacityLine, coverCapacity, match, type MatchQuery } from './matching';
 import { describeUnits, plan as makePlan } from './planner';
+import { featuredRecipient, PORTAL_GATES, type PortalKind } from './portals';
 import { T } from './targets';
 import type { Answers, GateId, Plan, ProviderCategory, ShipmentIntent, StageId } from './types';
 
@@ -50,7 +51,9 @@ export type Step =
   | { kind: 'wait'; ms: number }
   | { kind: 'internal'; target: string; label: string }
   | { kind: 'approve'; gate: GateId; request: GateRequest }
-  | { kind: 'send'; gate: GateId; request: GateRequest };
+  | { kind: 'send'; gate: GateId; request: GateRequest }
+  /** Cut to the partner's own system as the request lands there (no-op if nothing was sent). */
+  | { kind: 'portal'; gate: GateId; providerId: string; portal: PortalKind };
 
 export interface Script {
   plan: Plan;
@@ -101,6 +104,9 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
     steps.push({ kind: 'click', target: T.partners.review, label: 'Review request' });
     steps.push({ kind: 'approve', gate: request.gate, request });
     steps.push({ kind: 'send', gate: request.gate, request });
+    const portal = PORTAL_GATES[request.gate];
+    const featured = featuredRecipient(request);
+    if (portal && featured) steps.push({ kind: 'portal', gate: request.gate, providerId: featured.id, portal: portal.kind });
   };
   const pick = (ids: string[]) => ids.forEach((id) => steps.push({ kind: 'click', target: T.partners.select(id), label: PROVIDER_BY_ID[id].name }));
   const tab = (category: ProviderCategory, label: string) => steps.push({ kind: 'ensure', target: T.partners.tab, value: category, label });
@@ -213,7 +219,11 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
   if (chapter('ocean')) {
     const lane = `${pol?.locode ?? 'INNSA'}-${pod?.locode ?? 'FRLEH'}`;
     const caps: Capability[] = ['restricted_cargo', ...(explosives ? (['imdg_class1'] as Capability[]) : []), ...(oog ? (['breakbulk_roro'] as Capability[]) : [])];
-    const top = match({ categories: ['forwarder', 'shipping_line'], covers: [lane], needs: controlled ? caps : caps.filter((c) => c !== 'restricted_cargo') }).slice(0, 3);
+    const ranked = match({ categories: ['forwarder', 'shipping_line'], covers: [lane], needs: controlled ? caps : caps.filter((c) => c !== 'restricted_cargo') });
+    // Ask a carrier directly as well as forwarders: if no line made the top three, the best line takes the third place.
+    const bestLine = ranked.find((m) => m.provider.category === 'shipping_line');
+    const top3 = ranked.slice(0, 3);
+    const top = bestLine && !top3.includes(bestLine) ? [...top3.slice(0, 2), bestLine] : top3;
     for (const category of ['forwarder', 'shipping_line'] as const) {
       const here = top.filter((m) => m.provider.category === category);
       if (!here.length) continue;
@@ -223,7 +233,9 @@ export function buildScript(intent: ShipmentIntent, answers: Answers = {}): Scri
       need(controlled ? caps : caps.filter((c) => c !== 'restricted_cargo'));
       pick(here.map((m) => m.provider.id));
     }
-    steps.push({ kind: 'narrate', text: `Top ${top.length} by score for ${lane}. Replies will be ranked on cost, speed, carbon and reliability.` });
+    const lines = top.filter((m) => m.provider.category === 'shipping_line').length;
+    const asked = lines === 1 && top.length > 1 ? `The ${top.length - lines} best forwarder${top.length - lines === 1 ? '' : 's'} and the best shipping line` : `Top ${top.length} by score`;
+    steps.push({ kind: 'narrate', text: `${asked} for ${lane}. Replies will be ranked on cost, speed, carbon and reliability.` });
     gate({
       gate: 'ocean',
       stage: 'ocean',

@@ -10,8 +10,9 @@
  * - A target that does not appear in time pauses the run with Retry / Skip / Stop.
  */
 import { Aborted, TargetTimeout, type Registry, type TargetEntry } from './registry';
+import { portalFor } from './portals';
 import type { GateRequest, Script, Step } from './script';
-import { PACE, useAutopilot, type PauseReason } from './store';
+import { PACE, useAutopilot, type PauseReason, type PortalPhase } from './store';
 import { rng, type RequestTransport } from './transport';
 import type { GateId } from './types';
 
@@ -298,6 +299,46 @@ export class AutopilotEngine {
         this.send(step.gate, step.request);
         await this.sleep(this.scaled(700), signal);
         return;
+      case 'portal':
+        return this.portal(step, signal);
+    }
+  }
+
+  /**
+   * Cut to the partner's own system while the request lands there: the inbox, the
+   * partner opening it, then their reply once the transport delivers it. Nothing is sent
+   * here; the reply is the transport's. Does nothing if the gate was skipped.
+   */
+  private async portal(step: Extract<Step, { kind: 'portal' }>, signal: AbortSignal) {
+    const find = () => {
+      const out = this.s.outbound.filter((o) => o.gate === step.gate);
+      return out.find((o) => o.providerId === step.providerId) ?? out.find((o) => portalFor(o.gate, o.category) === step.portal);
+    };
+    const record = find();
+    if (!record) return;
+    const view = (phase: PortalPhase) => this.s.setPortal({ kind: step.portal, requestId: record.id, gate: step.gate, phase, manual: false });
+    const who = record.providerName;
+    this.o.effects.hide();
+    try {
+      view('inbox');
+      this.s.log_('narrate', step.portal === 'road' ? `Over to ${who}: the request lands in their dispatch desk.` : `Over to ${who}: the request lands in their booking portal.`);
+      await this.sleep(this.scaled(1500), signal);
+      await this.o.effects.settle?.(signal);
+      await this.checkpoint();
+      view('detail');
+      await this.sleep(this.scaled(1800), signal);
+      await this.checkpoint();
+      // Wait for their (simulated) reply. Replies take at most 12 s at 1×, before PACE.
+      for (let waited = 0; (find()?.status ?? 'sent') === 'sent' && waited < this.scaled(12_000); waited += 150) {
+        await this.sleep(150, signal);
+        await this.checkpoint();
+      }
+      view('reply');
+      await this.sleep(this.scaled(2600), signal);
+      await this.o.effects.settle?.(signal);
+    } finally {
+      const now = this.s.portal;
+      if (now && !now.manual && now.requestId === record.id) this.s.setPortal(null);
     }
   }
 

@@ -21,6 +21,45 @@ Controls during a run: **Space** pauses and resumes, **Esc** stops (after a conf
 `store.ts`); 0.25× is slow enough to talk through each click.
 A click anywhere outside the autopilot's own UI pauses the run: it always yields to you.
 
+## Partner portals: the other side of a request
+
+Right after the transporter request and the ocean RFQ go out, the replay cuts to the
+partner's own system for a few seconds, so the audience sees what One Platform's request
+looks like when it lands and how the reply comes back:
+
+| After this send | Portal | What it shows |
+|---|---|---|
+| First-mile transport | **Kathiawar Haul Co. · Dispatch Desk** (road, green and saffron, side rail) | Inbox → transport request → lorry-receipt draft per truck → "Accept 20 trucks" → LR numbers and a trip-status stepper |
+| Ocean freight | **Orion Meridional Line · Booking Portal** (ocean, teal and coral, top nav) | Quote inbox → booking request with route, vessel and voyage, ETD/ETA → shipment events → "Send quote" |
+
+The window takes the space between the side rail and the Autopilot panel (full screen on
+a phone). Its strip says which side you are on, and both portals carry a
+**Simulated · fictional company** pill and `.example` addresses. Both companies are fictional
+demo providers from `src/data/providers.ts`; neither portal copies any real company's
+look or name.
+
+The partner's cursor (accent coloured, labelled "Dispatcher (simulated)" or "Sales desk
+(simulated)") opens the request and presses the reply button, but those buttons are not
+real controls: the reply itself comes from `SimulatedTransport`, as before, and the portal
+only shows it. What the portal shows is limited to the request's `shared` fields; the
+`withheld` ones appear under **Not shared with you**.
+
+The data follows real API shapes, so a live connection could fill the same screens:
+
+- **Road**: field names from a public B2B freight API's manifest call (Delhivery B2B,
+  `POST /v2/manifest`): `pickup_location`, `dropoff_location`, `d_mode`, `weight` in grams,
+  `dimensions[]`, `suborders[].description`, `invoices[].n_value` and `.ewaybill`,
+  `seller_gst_tin` and `consignee_gst_tin`. One lorry receipt per truck.
+- **Ocean**: shipment events use DCSA Track & Trace event codes (`RECE`, `CONF`, `GTOT`,
+  `GTIN`, `LOAD`, `DEPA`, `ARRI`, `DISC`) and the ISO 6346 size-type `22G1` for a 20′ dry box.
+  The ETD is the next Friday sailing at least 10 days out; the ETA adds the line's transit days.
+- **Controlled cargo** shows as it would on the partner's side: pickup is locked until the
+  export licence clears, and the booking confirmation (`CONF`) is held.
+
+After a run, **Their portal** next to a transporter or shipping-line request in the summary
+reopens that partner's view with its reply. The ocean RFQ always includes the best-scoring
+shipping line alongside the two best forwarders, so there is a carrier portal to show.
+
 ### Voice mode
 
 Press the microphone in the autopilot panel's header (Chrome or Edge; the browser asks
@@ -79,7 +118,7 @@ chat ─► parseRequirement (Claude, else offline) ─► ShipmentIntent ─►
                                                                          │
            registry (targets) ◄── engine ──► transport (simulated) ──► replies ─► log, cards, summary
                                      │
-                         effects: ghost cursor, spotlight, scroll
+                         effects: ghost cursor, spotlight, scroll, partner portal
 ```
 
 | Piece | File | What it does |
@@ -92,13 +131,15 @@ chat ─► parseRequirement (Claude, else offline) ─► ShipmentIntent ─►
 | Planner | `src/autopilot/planner.ts` | Stages, units (`ceil(t / 20)` × 20ft), up to four follow-up questions |
 | Compliance | `src/autopilot/compliance/rules.ts`, `engine.ts` | Rules as data; red/amber/green; blocking items; "Guidance only" |
 | Matching | `src/autopilot/matching.ts`, `src/data/providers.ts` | Hard filters, weighted score, `whyRecommended` from the provider's own data, truck coverage |
-| Script | `src/autopilot/script.ts` | The storyboard: a pure list of steps, each `send` preceded by its `approve` |
+| Script | `src/autopilot/script.ts` | The storyboard: a pure list of steps, each `send` preceded by its `approve` and, where the gate has a portal, followed by a `portal` step |
 | Registry | `src/autopilot/registry.ts`, `targets.ts` | The only way the autopilot touches the UI |
 | Engine | `src/autopilot/engine.ts` | Plays the script; pause, stop, skip; refuses ungated sends |
 | Transport | `src/autopilot/transport.ts` | `RequestTransport`; `SimulatedTransport` is the seeded demo network |
 | Controller | `src/autopilot/controller.ts` | Starts a run, wires the transport and on-screen effects |
 | Store | `src/autopilot/store.ts` | `useAutopilot`: brief, run state, log, outbound requests, and the workspace the pages read |
+| Portal model | `src/autopilot/portals.ts` | Which gates have a partner portal, and the pure views of a request as the road and ocean partner see it |
 | UI | `src/components/autopilot/*` | Launcher and panel, chat, brief card, mission log, controls, gate, cursor, spotlight, summary |
+| Partner portals | `src/components/portals/*` | The two fictional partner systems (`RoadPortal`, `OceanPortal`), their window, brands and cursor |
 
 The pages the autopilot drives are ordinary pages. Their controls register as targets
 and read their state from the autopilot store's workspace (`ws`), so a page can unmount
@@ -111,13 +152,15 @@ to register; if it doesn't appear in time, the run pauses with **Retry / Skip st
 |---|---|
 | Nothing is sent unless its gate was approved in this run | `engine.ts` `send()` throws `UngatedSendError`; covered by `engine.test.ts` |
 | One approval per stage, no "approve all" | `ApprovalGate.tsx` shows one gate at a time; the engine opens one gate per `approve` step |
-| A gate only sends to providers of its own party type | `controller.ts` `liveRequest`; picks are cleared on skip and on tab change |
+| A gate only sends to providers of its own party type | `controller.ts` `liveRequest`; picks are cleared on skip and on tab change (except between forwarders and shipping lines, which share the ocean RFQ) |
 | The autopilot acts only through registered targets | `registry.ts`: the engine calls handlers, it never queries the DOM |
 | It yields to the user | `AutopilotLayer.tsx`: any pointer-down outside `[data-autopilot-ui]` pauses |
 | Controlled cargo can be quoted, never booked or dispatched while blocking items are open | `compliance/engine.ts` `canBook`; the summary's Book and Dispatch stay disabled with the reason |
 | Simulated partners are labelled | Every reply note starts "Simulated partner response"; the panel shows "Demo network: simulated partners" whenever the simulated transport is in use |
 | No invented licences, real prices or real-company statistics | Providers are fictional with "DEMO" plates; prices are indicative ranges; licences are "Upload pending" until uploaded |
 | Credentials stay on the server | `server/` only; lint blocks `@anthropic-ai/*` imports in `src/` |
+| Partner portals are fictional, labelled and send nothing | `components/portals/brands.ts` has fictional names and `.example` hosts; every window shows "Simulated · fictional company"; their buttons are not controls, and the replies come from the transport |
+| A partner portal shows only what was shared | `portals.ts` `roadView` / `oceanView` read the request's `shared` fields and list `withheld` ones as not shared; covered by `portals.test.ts` |
 
 ## Adding a stage
 
@@ -130,7 +173,10 @@ to register; if it doesn't appear in time, the run pauses with **Retry / Skip st
    `select` and `click` steps, then `gate({...})`, which pushes the review click, the
    `approve` and the `send`. Fill `shared` with only what that party needs and list the rest
    in `withheld`.
-5. Add a case to `logic.test.ts` (the script test checks that every send follows its approve)
+5. To cut to the partner's side after the send, add the gate to `PORTAL_GATES` in
+   `portals.ts` with a portal kind (`road` or `ocean`, or a new kind with its view and
+   component), and a brand for its featured provider in `components/portals/brands.ts`.
+6. Add a case to `logic.test.ts` (the script test checks that every send follows its approve)
    and, if it adds a gate, update the expected gate order in `engine.test.ts` and
    `scripts/autopilot-smoke.cjs`.
 
@@ -158,11 +204,11 @@ in use (`simulatedActive()`).
 ## Tests
 
 ```bash
-npm test                    # unit tests: parser, planner, compliance, matching, script, engine, both parse paths
+npm test                    # unit tests: parser, planner, compliance, matching, script, engine, partner portals, both parse paths
 npm run dev                 # then, in another terminal:
-npm run smoke:autopilot     # Playwright: approve all gates; then skip the transporter gate and check nothing went to transporters
+npm run smoke:autopilot     # Playwright: approve all gates (both partner portals open); then skip the transporter gate and check nothing went to transporters
 ```
 
 The smoke test needs Playwright with Chromium (`npm i -D playwright && npx playwright install chromium`
-if it isn't installed). Screenshots of every gate and both summaries go to
+if it isn't installed). Screenshots of every gate, each partner portal and both summaries go to
 `test-results/autopilot/`. `SPEED=1 npm run smoke:autopilot` runs it in real time.

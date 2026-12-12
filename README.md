@@ -58,7 +58,8 @@ Open http://localhost:5173.
 | `npm run preview` | Serves the production build locally |
 | `npm run typecheck` | TypeScript only |
 | `npm run lint` | ESLint (typescript-eslint, react-hooks, react-refresh) |
-| `npm test` | Vitest: 64 tests in 5 files (see [Testing](#testing-and-verification)) |
+| `npm test` | Vitest: 139 tests in 12 files (see [Testing](#testing-and-verification)) |
+| `npm run smoke:autopilot` | Playwright run of the Shipment Autopilot against a running dev server (see [docs/autopilot.md](docs/autopilot.md#tests)) |
 | `npm run gen:land` | Regenerates `src/data/land-paths.json` and `src/data/vectors.json` from Natural Earth (dev dependency) |
 | `npm run gen:dots` | Regenerates the original globe's dot matrix |
 
@@ -259,7 +260,17 @@ Menus support arrow keys and `Esc`, and focus returns to the control that opened
 
 The project grew in phases. The newest changes are first.
 
-### Live views, more lanes and one design (latest)
+### Partner portals in the Autopilot replay (latest)
+
+- **The partner's side of a request.** Right after the [Shipment Autopilot](docs/autopilot.md) sends the first-mile transport request and the ocean RFQ, the replay cuts to that partner's own system for a few seconds, then back. Two fictional companies, each with its own look:
+  - **Kathiawar Haul Co. · Dispatch Desk** (road): the request lands in the inbox; the dispatcher opens it, sees one lorry-receipt draft per truck, accepts 20 trucks, and the LR numbers and trip status appear.
+  - **Orion Meridional Line · Booking Portal** (ocean): the RFQ lands in the quote inbox; the sales desk sees the route, vessel, voyage, ETD and ETA and the shipment events, and sends a quote.
+- **Real data shapes, no real branding.** Road fields use the names of a public B2B freight manifest API (Delhivery B2B); ocean events use DCSA Track & Trace codes and the ISO 6346 size-type `22G1`. Both portals are labelled "Simulated · fictional company", show only the fields the approved request shared, and send nothing themselves: the replies still come from the seeded demo network.
+- **Controlled cargo on the partner's side.** Pickup stays locked and the booking confirmation is held until the export licence clears.
+- **The ocean RFQ now includes a shipping line** alongside the two best forwarders, and selections carry over between the Freight forwarders and Shipping lines tabs, so one RFQ reaches all three.
+- After a run, **Their portal** in the summary reopens a partner's view with its reply.
+
+### Live views, more lanes and one design
 
 - **Live views.** Eight street-level 3D scenes: six container terminals and two highway stretches. They open from the globe, the sidebar, the palette, the overflow menu or a `?live=` link (see [Live views](#live-views)). Each is a separate lazy-loaded canvas (about 99 kB), and the globe stops rendering while one is open.
 - **Twelve more trade corridors (26 in all):**
@@ -392,6 +403,11 @@ src/
   components/twin/          Orbital-to-container cargo twin (lazy-loaded)
   components/phone/         Driver magic-link simulator
   components/sites/         Site-twin building blocks: textures, props, lighting, cutaway
+  autopilot/                Shipment Autopilot: parser, planner, compliance rules, matching,
+                            the pure script, the engine and the simulated partner network
+                            (see docs/autopilot.md); portals.ts is the partner-side model
+  components/autopilot/     Autopilot panel, chat, approval gate, ghost cursor, summary
+  components/portals/       The two fictional partner portals shown during the replay
 ```
 
 Design decisions that matter:
@@ -423,6 +439,8 @@ Design decisions that matter:
 | `scripts/gen-*.mjs` | Regenerate the land paths, vectors and globe dots |
 | `scripts/redesign-*.cjs` | Playwright capture, metrics and perf scripts used by the redesign audit |
 | `docs/redesign/` | The Control Tower audit and its before screenshots and metrics |
+| `docs/autopilot.md` | The Shipment Autopilot and its partner portals: how to run it, architecture, safety rules, tests |
+| `server/` | The optional parse route (Claude) behind `/api/parse-requirement`; the key stays on the server |
 | `deliverables/` | Logithon 2026 deck (PPTX + PDF), the videos, narration scripts and their sources |
 | `.claude/skills/` | Project skills for Claude Code (Impeccable design, motion graphics, sound effects) |
 | `PLAN.md` | The build plan and its verification log |
@@ -433,7 +451,7 @@ Design decisions that matter:
 npm test
 ```
 
-There are 64 tests in five files:
+There are 139 tests in 12 files:
 
 | File | Covers |
 | --- | --- |
@@ -442,8 +460,14 @@ There are 64 tests in five files:
 | `src/lib/phase9.test.ts` | Lane templates, partner marketplace |
 | `src/data/ambient.test.ts` | All 26 ambient corridors, their endpoints and watch-list shipments, and every sea lane staying off land at 10 km steps |
 | `src/lib/sun.test.ts` | The subsolar point |
+| `src/autopilot/logic.test.ts` | Autopilot parser, planner, compliance, matching and script (every send follows its approve; the ocean RFQ includes a shipping line; portal steps follow their sends) |
+| `src/autopilot/engine.test.ts` | The engine: gated sends, skip, pause, stop, missing targets, simulated replies, partner portals opening and closing in order |
+| `src/autopilot/portals.test.ts` | Partner portals: which requests open one, only shared fields shown, B2B lorry-receipt fields, one LR per truck, DCSA events, quote timing |
+| `src/autopilot/parseRequirement.test.ts`, `server/parseRequirement.test.ts` | Both parse paths: the Claude route with typed errors, and the offline fallback |
+| `src/autopilot/voice/commands.test.ts` | Voice commands: one gate at a time, stop needs a yes |
+| `src/collab/model.test.ts` | Partner logins: who may do what in the shared workspace (see [docs/partner-logins.md](docs/partner-logins.md)) |
 
-`npm run typecheck` and `npm run lint` should also pass before a commit. The `scripts/redesign-*.cjs` scripts re-capture the audit's views and performance numbers with Playwright; `redesign-capture.cjs` fails if it finds overlapping labels.
+`npm run typecheck` and `npm run lint` should also pass before a commit. With the dev server running, `npm run smoke:autopilot` plays the Autopilot twice in Chromium and checks the gates, the partner portals and that a skipped gate sends nothing. The `scripts/redesign-*.cjs` scripts re-capture the audit's views and performance numbers with Playwright; `redesign-capture.cjs` fails if it finds overlapping labels.
 
 ## Troubleshooting
 

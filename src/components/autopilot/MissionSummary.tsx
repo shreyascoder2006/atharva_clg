@@ -4,12 +4,13 @@
  */
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Ban, CheckCircle2, CircleDashed, SkipForward, Trophy, X } from 'lucide-react';
+import { AppWindow, Ban, CheckCircle2, CircleDashed, SkipForward, Trophy, X } from 'lucide-react';
 import clsx from 'clsx';
 
 import { getScript } from '@/autopilot/controller';
 import { GUIDANCE_LABEL } from '@/autopilot/compliance/engine';
-import { useAutopilot } from '@/autopilot/store';
+import { portalFor } from '@/autopilot/portals';
+import { useAutopilot, type OutboundRequest } from '@/autopilot/store';
 import { currentCompliance, gateSummaries, rankOceanQuotes } from '@/autopilot/summary';
 import { SIMULATED_LABEL } from '@/autopilot/transport';
 import { GATE_IDS } from '@/autopilot/types';
@@ -79,8 +80,11 @@ function SummaryCard() {
                   {r.requests.length > 0 && (
                     <ul className="mt-1.5 space-y-0.5 pl-6 text-[11.5px] text-muted">
                       {r.requests.map((o) => (
-                        <li key={o.id} className="flex justify-between gap-3">
-                          <span className="truncate">{o.providerName}</span>
+                        <li key={o.id} className="flex items-center justify-between gap-3">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate">{o.providerName}</span>
+                            <PortalLink request={o} />
+                          </span>
                           <span className={clsx('shrink-0', o.status === 'declined' && 'text-crimson', o.status === 'sent' && 'text-subtle')} title={SIMULATED_LABEL}>
                             {o.status === 'sent' ? 'Awaiting reply' : o.status === 'quoted' ? `Quoted $${o.reply?.priceUsd?.toLocaleString('en-US')}` : o.status === 'accepted' ? 'Accepted' : 'Declined'}
                           </span>
@@ -141,5 +145,21 @@ function SummaryCard() {
         </div>
       </motion.div>
     </motion.div>
+  );
+}
+
+/** Opens a partner's own system (simulated) for a request it can be shown in. */
+function PortalLink({ request }: { request: OutboundRequest }) {
+  const kind = portalFor(request.gate, request.category);
+  if (!kind) return null;
+  const open = () => {
+    const s = useAutopilot.getState();
+    s.setSummaryOpen(false);
+    s.setPortal({ kind, requestId: request.id, gate: request.gate, phase: 'reply', manual: true });
+  };
+  return (
+    <button onClick={open} className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold text-cobalt hover:bg-cobalt-soft" title="See this request in the partner's own system (simulated)">
+      <AppWindow size={11} /> Their portal
+    </button>
   );
 }

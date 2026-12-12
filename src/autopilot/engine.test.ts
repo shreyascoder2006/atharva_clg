@@ -67,6 +67,33 @@ describe('engine', () => {
     expect(s.outbound.every((o) => o.simulated)).toBe(true);
   });
 
+  it('opens each partner portal after its send, walks it through its phases and closes it', async () => {
+    const seen: string[] = [];
+    const unsub = useAutopilot.subscribe((st, prev) => {
+      if (st.portal && (st.portal.phase !== prev.portal?.phase || st.portal.requestId !== prev.portal?.requestId)) seen.push(`${st.portal.kind}:${st.portal.phase}`);
+    });
+    const { e } = engine(buildScript(GOLDEN_INTENT));
+    const run = e.start();
+    await drive(e);
+    await run;
+    unsub();
+    expect(seen).toEqual(['road:inbox', 'road:detail', 'road:reply', 'ocean:inbox', 'ocean:detail', 'ocean:reply']);
+    expect(useAutopilot.getState().portal).toBeNull();
+    // The portal sends nothing: still one batch per gate.
+    expect(useAutopilot.getState().outbound.filter((o) => o.gate === 'first_mile')).toHaveLength(3);
+  });
+
+  it('shows no partner portal for a gate the user skips', async () => {
+    const kinds = new Set<string>();
+    const unsub = useAutopilot.subscribe((st) => st.portal && kinds.add(st.portal.kind));
+    const { e } = engine(buildScript(GOLDEN_INTENT));
+    const run = e.start();
+    await drive(e, (g) => (g === 'first_mile' ? 'skip' : 'approve'));
+    await run;
+    unsub();
+    expect([...kinds]).toEqual(['ocean']);
+  });
+
   it('sends nothing for a gate the user skips', async () => {
     const { e } = engine(buildScript(GOLDEN_INTENT));
     const run = e.start();

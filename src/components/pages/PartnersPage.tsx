@@ -60,10 +60,15 @@ const TABS: { value: DirTab; label: string }[] = [
   { value: 'warehouse', label: 'Warehouses' },
 ];
 
+const OCEAN_TABS: DirTab[] = ['forwarder', 'shipping_line'];
+const oceanPair = (a: DirTab, b: DirTab) => OCEAN_TABS.includes(a) && OCEAN_TABS.includes(b);
+
 export default function PartnersPage() {
   const tab = useAutopilot((s) => s.ws.dirTab);
-  // A new tab starts with clean filters; selections carry over (one RFQ can span forwarders and lines).
-  const setTab = (dirTab: DirTab) => useAutopilot.getState().setWs((w) => (w.dirTab === dirTab ? {} : { dirTab, from: '', to: '', needs: [], quantity: '', picks: [], reviewOpen: false }));
+  // A new tab starts with clean filters. Selections carry over only between forwarders
+  // and shipping lines, which share one ocean RFQ; any other switch clears them.
+  const setTab = (dirTab: DirTab) =>
+    useAutopilot.getState().setWs((w) => (w.dirTab === dirTab ? {} : { dirTab, from: '', to: '', needs: [], quantity: '', picks: oceanPair(w.dirTab, dirTab) ? w.picks : [], reviewOpen: false }));
   const tabRef = useAutopilotTarget<HTMLDivElement>(T.partners.tab, { select: (v) => TABS.some((t) => t.value === v) && setTab(v as DirTab) });
   return (
     <DashPage

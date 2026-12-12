@@ -148,6 +148,19 @@ describe('script', () => {
   it('asks the top three for ocean freight', () => {
     expect(s.requests.ocean!.recipients).toHaveLength(3);
   });
+  it('asks a shipping line directly as well as the two best forwarders', () => {
+    const r = s.requests.ocean!.recipients;
+    expect(r.filter((x) => x.category === 'forwarder')).toHaveLength(2);
+    expect(r.find((x) => x.category === 'shipping_line')?.id).toBe('sl-orion');
+  });
+  it('cuts to the partner’s own system right after the transporter and ocean sends', () => {
+    const at = s.steps.flatMap((x, i) => (x.kind === 'portal' ? [i] : []));
+    expect(at.map((i) => s.steps[i])).toEqual([
+      { kind: 'portal', gate: 'first_mile', providerId: 'tr-kathiawar', portal: 'road' },
+      { kind: 'portal', gate: 'ocean', providerId: 'sl-orion', portal: 'ocean' },
+    ]);
+    for (const i of at) expect(s.steps[i - 1]).toMatchObject({ kind: 'send', gate: (s.steps[i] as { gate: string }).gate });
+  });
   it('is deterministic', () => {
     expect(buildScript(GOLDEN_INTENT)).toEqual(s);
   });

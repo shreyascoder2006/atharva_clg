@@ -1,7 +1,7 @@
 /**
  * Everything the autopilot puts on screen, mounted once in App: the launcher, the side
  * panel (chat, then mission log and controls), the ghost cursor and spotlight, the
- * approval gate, the summary, the demo-network badge and the Control Tower's
+ * approval gate, the partner portals, the summary, the demo-network badge and the Control Tower's
  * "Fly the route" control. Also the run's global behaviour: Space/Esc, pause on any
  * click outside the autopilot UI, and `?autopilot=demo`.
  */
@@ -15,6 +15,7 @@ import { getEngine, simulatedActive, startRun } from '@/autopilot/controller';
 import { useAutopilotTarget } from '@/autopilot/registry';
 import { isActive, useAutopilot } from '@/autopilot/store';
 import { T } from '@/autopilot/targets';
+import { PartnerPortal } from '@/components/portals/PartnerPortal';
 import { GAP, LENS_H, TIMELINE_H } from '@/components/shell/hudLayout';
 import { useIsMobile } from '@/components/shell/layout';
 import { useShipment } from '@/store/shipment';
@@ -42,6 +43,7 @@ export function AutopilotLayer() {
       <GhostCursor />
       <Spotlight />
       <ApprovalGate />
+      <PartnerPortal />
       <MissionSummary />
     </>
   );
