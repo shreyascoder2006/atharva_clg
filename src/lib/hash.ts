@@ -6,7 +6,11 @@
  * rather than stamping a fake hash.
  */
 export async function sha256Hex(text: string): Promise<string> {
-  const bytes = new TextEncoder().encode(text);
+  return sha256OfBytes(new TextEncoder().encode(text));
+}
+
+/** SHA-256 of raw bytes (an uploaded file's contents), as lowercase hex. */
+export async function sha256OfBytes(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (subtle) {
     const buf = await subtle.digest('SHA-256', bytes);

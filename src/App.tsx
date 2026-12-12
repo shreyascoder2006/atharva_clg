@@ -18,6 +18,10 @@ import { NAV_BAR_MOBILE, railOffset, useIsMobile } from '@/components/shell/layo
 import { Sidebar } from '@/components/shell/Sidebar';
 import { DocXrayModal } from '@/components/xray/DocXrayModal';
 import { AutopilotLayer } from '@/components/autopilot/AutopilotLayer';
+import { startExporterBridge } from '@/collab/bridge';
+import { connect, useCollab } from '@/collab/store';
+import { LoginScreen } from '@/components/collab/LoginScreen';
+import { PartnerTasksDrawer } from '@/components/collab/PartnerTasks';
 import { CommandPalette } from '@/components/shell/CommandPalette';
 import { LiveBoundary, LiveLoading } from '@/components/live/LiveFallbacks';
 import { ROLE_ORDER, ULIP } from '@/data/shipment';
@@ -31,6 +35,8 @@ const CargoTwinModal = lazy(() => import('@/components/twin/CargoTwinModal').the
 const LIVE_IDS = new Set(LIVE_VIEWS.map((v) => v.id));
 const loadLiveView = () => import('@/components/live/LiveView');
 const LiveView = lazy(() => loadLiveView().then((m) => ({ default: m.LiveView })));
+// A partner's "My tasks" screen: no globe, so it loads on its own.
+const PartnerHome = lazy(() => import('@/components/collab/PartnerHome'));
 
 // Each dashboard is its own chunk, prefetched once the globe is up.
 const loaders = {
@@ -180,7 +186,32 @@ function useShortcuts() {
   }, []);
 }
 
+/**
+ * Who is signed in decides the app: nobody sees the login screen, the exporter gets the
+ * full platform, and a partner company gets its own "My tasks" screen.
+ */
 export default function App() {
+  const me = useCollab((s) => s.me);
+  useEffect(() => {
+    if (!me) return;
+    const close = connect(me);
+    const unbridge = me === 'exporter' ? startExporterBridge() : () => {};
+    return () => {
+      close();
+      unbridge();
+    };
+  }, [me]);
+  if (!me) return <LoginScreen />;
+  if (me !== 'exporter')
+    return (
+      <Suspense fallback={<div className="h-full w-full bg-studio" />}>
+        <PartnerHome role={me} />
+      </Suspense>
+    );
+  return <ExporterApp />;
+}
+
+function ExporterApp() {
   const tick = useShipment((s) => s.tick);
   const view = useShipment((s) => s.view);
   const collapsed = useShipment((s) => s.navCollapsed);
@@ -244,7 +275,7 @@ export default function App() {
       {tower ? (
         <TowerToasts />
       ) : (
-        <div className="pointer-events-none absolute right-[calc(24px+var(--ap-w,0px))] bottom-[calc(88px+var(--navb))] z-40 flex justify-end max-md:right-4 max-md:left-[calc(var(--rail)+16px)]">
+        <div className="pointer-events-none absolute right-[calc(24px+var(--ap-w,0px))] bottom-[calc(88px+var(--navb))] z-[56] flex justify-end max-md:right-4 max-md:left-[calc(var(--rail)+16px)]">
           <Toasts />
         </div>
       )}
@@ -263,6 +294,7 @@ export default function App() {
         </LiveBoundary>
       )}
       <CommandPalette />
+      <PartnerTasksDrawer />
       <AutopilotLayer />
     </div>
     </MotionConfig>
@@ -274,7 +306,7 @@ function TowerToasts() {
   return (
     <div
       data-stage={STAGE}
-      className="pointer-events-none absolute z-40 flex justify-center"
+      className="pointer-events-none absolute z-[56] flex justify-center"
       style={{ top: BAR_H + GAP * 2, left: layout.free.left, right: window.innerWidth - layout.free.right }}
     >
       <Toasts />

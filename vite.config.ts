@@ -4,17 +4,26 @@ import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath, URL } from 'node:url';
 import type { Plugin } from 'vite';
 
+import { collabMiddleware, createCollabHub } from './server/collab';
 import { parseRequirementMiddleware } from './server/parseRequirement';
 
-/** POST /api/parse-requirement on the dev and preview servers. The Claude key never reaches the browser. */
+/**
+ * The app's small server, on the dev and preview servers:
+ * POST /api/parse-requirement (the Claude key never reaches the browser) and
+ * /api/collab/* (the shared workspace every company's window talks to).
+ */
 function autopilotApi(): Plugin {
+  // One shared workspace per server process.
+  const hub = createCollabHub();
   return {
     name: 'autopilot-api',
     configureServer(server) {
       server.middlewares.use(parseRequirementMiddleware());
+      server.middlewares.use(collabMiddleware(hub));
     },
     configurePreviewServer(server) {
       server.middlewares.use(parseRequirementMiddleware());
+      server.middlewares.use(collabMiddleware(hub));
     },
   };
 }

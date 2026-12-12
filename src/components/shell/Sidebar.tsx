@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { PartnerTasksButton } from '@/components/collab/PartnerTasks';
 import { Logo } from '@/components/hud/TopBar';
 import { Dot, Kbd, RoleAvatar } from '@/components/hud/ui';
 import { LIVE_VIEWS } from '@/data/liveViews';
@@ -114,6 +115,9 @@ export function Sidebar() {
       {/* Who you are acting as. */}
       <div className="mx-3 mt-3 rounded-xl px-0.5 py-0.5 shadow-[inset_0_0_0_1px_var(--hud-ring)]">
         <RoleIndicator expanded={expanded} />
+      </div>
+      <div className="mx-3 mt-1.5">
+        <PartnerTasksButton expanded={expanded} />
       </div>
 
       <div className="scroll-quiet mt-2 flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-3 pb-2">
