@@ -170,31 +170,50 @@ export interface ScoredQuote {
  * performance with the demurrage rate.
  */
 export function scoreQuotes(quotes: Quote[], w: Weights): ScoredQuote[] {
+  const bids = quotes.map((q) => {
+    const p = PARTNERS[q.partner];
+    return { priceUsd: q.priceUsd, transitDays: q.transitDays, customsHrs: p.customsHrs, gPerTkm: p.gPerTkm, otp: p.otp, demurrageRate: p.demurrageRate };
+  });
+  return scoreBids(bids, w)
+    .map(({ index, score, parts }) => ({ quote: quotes[index], score, parts }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** The numbers a bid is scored on. Anything that can be expressed this way can be ranked. */
+export interface BidFacts {
+  priceUsd: number;
+  transitDays: number;
+  customsHrs: number;
+  gPerTkm: number;
+  /** On time, 0–1. */
+  otp: number;
+  demurrageRate: number;
+}
+
+/** The scoring core behind scoreQuotes, for any list of bids (the autopilot's RFQ replies use it). Unsorted. */
+export function scoreBids(bids: BidFacts[], w: Weights): { index: number; score: number; parts: Record<Priority, number> }[] {
   const norm = (vals: number[], lowerBetter: boolean) => {
     const lo = Math.min(...vals);
     const hi = Math.max(...vals);
     return vals.map((v) => (hi === lo ? 1 : lowerBetter ? (hi - v) / (hi - lo) : (v - lo) / (hi - lo)));
   };
-  const p = quotes.map((q) => PARTNERS[q.partner]);
-  const cost = norm(quotes.map((q) => q.priceUsd), true);
-  const transit = norm(quotes.map((q) => q.transitDays), true);
-  const customs = norm(p.map((x) => x.customsHrs), true);
-  const carbon = norm(p.map((x) => x.gPerTkm), true);
-  const otp = norm(p.map((x) => x.otp), false);
-  const dem = norm(p.map((x) => x.demurrageRate), true);
+  const cost = norm(bids.map((b) => b.priceUsd), true);
+  const transit = norm(bids.map((b) => b.transitDays), true);
+  const customs = norm(bids.map((b) => b.customsHrs), true);
+  const carbon = norm(bids.map((b) => b.gPerTkm), true);
+  const otp = norm(bids.map((b) => b.otp), false);
+  const dem = norm(bids.map((b) => b.demurrageRate), true);
   const total = w.cost + w.speed + w.carbon + w.reliability || 1;
-  return quotes
-    .map((quote, i) => {
-      const parts = {
-        cost: cost[i],
-        speed: 0.75 * transit[i] + 0.25 * customs[i],
-        carbon: carbon[i],
-        reliability: 0.7 * otp[i] + 0.3 * dem[i],
-      };
-      const score = (100 * (w.cost * parts.cost + w.speed * parts.speed + w.carbon * parts.carbon + w.reliability * parts.reliability)) / total;
-      return { quote, score, parts };
-    })
-    .sort((a, b) => b.score - a.score);
+  return bids.map((_, i) => {
+    const parts = {
+      cost: cost[i],
+      speed: 0.75 * transit[i] + 0.25 * customs[i],
+      carbon: carbon[i],
+      reliability: 0.7 * otp[i] + 0.3 * dem[i],
+    };
+    const score = (100 * (w.cost * parts.cost + w.speed * parts.speed + w.carbon * parts.carbon + w.reliability * parts.reliability)) / total;
+    return { index: i, score, parts };
+  });
 }
 
 export type Badge = 'Best Value' | 'Fastest Customs' | 'Lowest Carbon' | 'Most Reliable';
